@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/cloudflare';
 import { SEO_INDEX, type RouteSeo } from '../src/track-meta';
 import { TRACK_BY_ID, ALBUM_BY_ID, ALBUMS } from '../src/data';
 import { buildRssFeed } from '../src/feed';
@@ -33,6 +34,7 @@ interface Env {
   AI_MODEL?: string; // Override Workers AI model id
   CF_AI_GATEWAY_SLUG?: string; // AI Gateway slug for caching/logging through env.AI
   SENTRY_DSN?: string; // @sentry/cloudflare DSN for exception capture
+  GIT_SHA?: string; // optional release grouping, stamped at deploy
   POSTHOG_PUBLIC_KEY?: string; // PostHog public key (forwarded to client snippet)
   TURNSTILE_SECRET_KEY?: string; // Server-side Turnstile verification secret
   SPOTIFY_CLIENT_ID?: string; // Spotify Web API client credentials grant
@@ -1596,10 +1598,25 @@ loadMeta();
 </body></html>`;
 }
 
-export default {
+const worker = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    try {
+      return await handleFetch(request, env, ctx, url);
+    } catch (err) {
+      // Capture every uncaught worker error with request context, then re-throw
+      // so Sentry's own instrumentation + the platform's default 500 still fire.
+      Sentry.captureException(err, {
+        tags: { route: url.pathname, method: request.method },
+        extra: { url: request.url }
+      });
+      throw err;
+    }
+  }
+};
 
+async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
+  {
     // Consolidated content pages — Process / Theology / Support / Connect were
     // merged into /about (2026-06-09). 301 the retired slugs so old links, search
     // index entries, and direct navigation all land on the hub.
@@ -3213,29 +3230,52 @@ export default {
       statusText: response.statusText,
       headers
     });
-  },
-
-  // Scheduled handler — fires on the cron(s) declared in wrangler.toml
-  // [triggers]. Currently: '0 9 * * *' (09:00 UTC daily) for the
-  // Foundation flow orchestrator (first-month day-3/10/21 + 90-day winback).
-  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(
-      (async () => {
-        try {
-          const result = await runFoundationFlowsCron(env, env.COUNTERS);
-          // Single structured log line — readable in `wrangler tail` + queryable
-          // in Workers Tracing once OTel export is wired.
-          console.log(
-            JSON.stringify({
-              source: 'cron.foundation_flows',
-              cron: controller.cron,
-              ...result
-            })
-          );
-        } catch (err) {
-          console.error('cron.foundation_flows failed', err instanceof Error ? err.message : err);
-        }
-      })()
-    );
   }
+}
+
+// Scheduled handler — fires on the cron(s) declared in wrangler.toml
+// [triggers]. Currently: '0 9 * * *' (09:00 UTC daily) for the
+// Foundation flow orchestrator (first-month day-3/10/21 + 90-day winback).
+async function handleScheduled(
+  controller: ScheduledController,
+  env: Env,
+  ctx: ExecutionContext
+): Promise<void> {
+  ctx.waitUntil(
+    (async () => {
+      try {
+        const result = await runFoundationFlowsCron(env, env.COUNTERS);
+        // Single structured log line — readable in `wrangler tail` + queryable
+        // in Workers Tracing once OTel export is wired.
+        console.log(
+          JSON.stringify({
+            source: 'cron.foundation_flows',
+            cron: controller.cron,
+            ...result
+          })
+        );
+      } catch (err) {
+        console.error('cron.foundation_flows failed', err instanceof Error ? err.message : err);
+        Sentry.captureException(err, { tags: { source: 'cron.foundation_flows', cron: controller.cron } });
+      }
+    })()
+  );
+}
+
+const handler = {
+  fetch: worker.fetch,
+  scheduled: handleScheduled
 } satisfies ExportedHandler<Env>;
+
+// Wrap the handler so @sentry/cloudflare instruments every fetch + scheduled
+// invocation. No-op when SENTRY_DSN is unset — safe to ship before the secret
+// exists. v11: do NOT pass sendDefaultPii (its type is `never`).
+export default Sentry.withSentry(
+  (env: Env) => ({
+    dsn: env.SENTRY_DSN ?? '',
+    enabled: Boolean(env.SENTRY_DSN),
+    release: env.GIT_SHA ?? undefined,
+    tracesSampleRate: 0.1
+  }),
+  handler
+);
