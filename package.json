@@ -45,8 +45,8 @@
   },
   "dependencies": {
     "@sentry/cloudflare": "^11.4.0",
-    "@theme-tools/shared-utils": "file:vendor/theme-tools/theme-tools-shared-utils-1.0.2.tgz",
-    "@theme-tools/themes": "file:vendor/theme-tools/theme-tools-themes-1.0.1.tgz",
+    "@theme-tools/shared-utils": "file:vendor/theme-tools/theme-tools-shared-utils-1.0.13.tgz",
+    "@theme-tools/themes": "file:vendor/theme-tools/theme-tools-themes-1.0.3.tgz",
     "lottie-web": "^5.12.2",
     "sharp": "^0.34.5"
   },
