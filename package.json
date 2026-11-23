@@ -46,8 +46,8 @@
     "sync-lyrics:all": "npm run sync-lyrics:whisper-cache && npm run sync-lyrics:align"
   },
   "dependencies": {
-    "@theme-tools/shared-utils": "file:vendor/theme-tools/theme-tools-shared-utils-1.0.2.tgz",
-    "@theme-tools/themes": "file:vendor/theme-tools/theme-tools-themes-1.0.1.tgz",
+    "@theme-tools/shared-utils": "file:vendor/theme-tools/theme-tools-shared-utils-1.0.13-document-stats.tgz",
+    "@theme-tools/themes": "file:vendor/theme-tools/theme-tools-themes-1.0.3-peer.tgz",
     "sharp": "^0.34.5"
   },
   "devDependencies": {
