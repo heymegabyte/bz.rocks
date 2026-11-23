@@ -1,3 +1,4 @@
+import './theme-tools.css';
 import './style.css';
 // Trusted Types default policy is installed by the inline <script> at the
 // top of index.html (BEFORE Vite's main bundle loads + before CF's
@@ -19,7 +20,7 @@ import {
 } from './data';
 import { SUNO_META } from './suno-meta';
 import { TRACK_TAGS, getTrackTags } from './tags';
-import { CONTENT_PAGE_BY_SLUG, CONTENT_PAGES } from './content-pages';
+import { CONTENT_PAGE_BY_SLUG, CONTENT_PAGES, MUSIC_NAVIGATION } from './content-pages';
 import { fmtTime, fmtClock, fmtHz, hzToNote } from './format';
 import { TRACK_DURATIONS } from './durations';
 import type { Track, Album } from './types';
@@ -6397,7 +6398,10 @@ function bindUi() {
   // Privacy + Terms are legal/footer pages, not story chapters — keep them
   // in the footer only, out of the Story nav.
   const STORY_NAV_EXCLUDE = new Set(['privacy', 'terms']);
-  const storyNavPages = CONTENT_PAGES.filter(p => !STORY_NAV_EXCLUDE.has(p.slug));
+  const storyNavPages = MUSIC_NAVIGATION.publicItems
+    .map(item => CONTENT_PAGE_BY_SLUG.get(item.id))
+    .filter((page): page is (typeof CONTENT_PAGES)[number] => page !== undefined)
+    .filter(page => !STORY_NAV_EXCLUDE.has(page.slug));
   if (storyNavChips) {
     storyNavChips.innerHTML = storyNavPages
       .map(p => {

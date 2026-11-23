@@ -17,6 +17,7 @@
 import { SUNO_META } from './suno-meta';
 import { TRACKS, ALBUMS } from './data';
 import merchSuite from '../public/merch/suite.json';
+import { createApplicationNavigation } from '@theme-tools/shared-utils/application-navigation';
 
 export interface ContentPage {
   slug: string;
@@ -1120,5 +1121,13 @@ export const CONTENT_PAGES: ContentPage[] = [
     `
   }
 ];
+
+export const MUSIC_NAVIGATION = createApplicationNavigation({
+  public: CONTENT_PAGES.map(page => ({
+    id: page.slug,
+    label: page.title,
+    href: `/${page.slug}`
+  }))
+});
 
 export const CONTENT_PAGE_BY_SLUG = new Map(CONTENT_PAGES.map(p => [p.slug, p]));
