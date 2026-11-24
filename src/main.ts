@@ -2050,21 +2050,21 @@ function setupShell(root: HTMLElement) {
         <aside class="cast-settings" id="castSettings" aria-hidden="true" role="dialog" aria-label="Cast settings">
           <header class="cast-settings__top">
             <h4>Settings</h4>
-            <button id="castSettingsClose" class="cast-settings__x" type="button" aria-label="Close settings">✕</button>
+            <button id="castSettingsClose" class="cast-settings__x tt-btn tt-btn--ghost" type="button" aria-label="Close settings">✕</button>
           </header>
 
           <section class="cast-settings__group">
             <h5>Philips Hue</h5>
             <p class="cast-settings__hint" id="castHueHint">Sync your bulbs to the music — accent color, bass-driven brightness, beat flashes. Tap discover, then press the round button on your bridge.</p>
             <div class="cast-settings__row">
-              <button id="castHueDiscover" class="cast-settings__btn" type="button">Discover bridges</button>
-              <input id="castHueIp" class="cast-settings__input" type="text" placeholder="192.168.1.42" inputmode="decimal" aria-label="Bridge IP" />
-              <button id="castHueLink" class="cast-settings__btn cast-settings__btn--primary" type="button">Link</button>
+              <button id="castHueDiscover" class="cast-settings__btn tt-btn tt-btn--ghost" type="button">Discover bridges</button>
+              <input id="castHueIp" class="cast-settings__input tt-input" type="text" placeholder="192.168.1.42" inputmode="decimal" aria-label="Bridge IP" />
+              <button id="castHueLink" class="cast-settings__btn cast-settings__btn--primary tt-btn tt-btn--primary" type="button">Link</button>
             </div>
             <p class="cast-settings__error" id="castHueError" role="alert" hidden></p>
             <div class="cast-settings__row" id="castHueGroupRow" hidden>
               <label class="cast-settings__label">Group</label>
-              <select id="castHueGroup" class="cast-settings__select"></select>
+              <select id="castHueGroup" class="cast-settings__select tt-input"></select>
             </div>
             <div class="cast-settings__row" id="castHueIntensityRow" hidden>
               <label class="cast-settings__label" for="castHueIntensity">Intensity</label>
@@ -2083,7 +2083,7 @@ function setupShell(root: HTMLElement) {
                 <input id="castHueEnable" type="checkbox" />
                 <span>Sync lights to music</span>
               </label>
-              <button id="castHueUnlink" class="cast-settings__btn cast-settings__btn--ghost" type="button">Unlink bridge</button>
+              <button id="castHueUnlink" class="cast-settings__btn cast-settings__btn--ghost tt-btn tt-btn--ghost" type="button">Unlink bridge</button>
             </div>
           </section>
 
