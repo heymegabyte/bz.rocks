@@ -1,14 +1,16 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { DEFAULT_THEME_CSS } from '@theme-tools/themes/css';
-
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = resolve(root, 'public/theme-tools.css');
-const banner = '/* Generated from @theme-tools/themes. Do not edit directly. */\n';
+const banner = '/* Generated from @theme-tools/ui. Do not edit directly. */\n';
+const uiStyles = await readFile(
+  new URL('../node_modules/@theme-tools/ui/dist/styles.css', import.meta.url),
+  'utf8'
+);
 
 await mkdir(dirname(output), { recursive: true });
-await writeFile(output, `${banner}${DEFAULT_THEME_CSS.trim()}\n`, 'utf8');
+await writeFile(output, `${banner}${uiStyles.trim()}\n`, 'utf8');
 
 console.log(`Wrote ${output}`);

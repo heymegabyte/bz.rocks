@@ -11,7 +11,7 @@ pre-commit:
       run: npm run typecheck
       glob: "*.{ts,tsx}"
     format:
-      run: npx prettier --check "{src,worker,scripts,tests}/**/*.{ts,tsx,js,mjs,cjs,json,md,css}"
+      run: npx prettier --check {staged_files}
       glob: "*.{ts,tsx,js,mjs,cjs,json,md,css}"
     unit:
       run: npm test -- --reporter=basic
