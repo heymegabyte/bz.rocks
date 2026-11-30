@@ -91,4 +91,4 @@ The cast receiver at `cast-receiver/` is bundled and served from the same worker
 
 ## Icon-only release
 
-Run `node scripts/deploy-brand-icons.mjs` to publish the committed browser icons, install images, and web manifest without replacing the application Worker. This release is limited to exact public asset paths, so the journal and other application routes continue to use the existing Worker. Compare both the plain and versioned icon URLs after deployment.
+Run `node scripts/deploy-brand-icons.mjs` to publish the committed browser icons, install images, and web manifest without replacing the application Worker. The icon Worker serves only the committed icon paths and their versioned URLs. Other requests continue to use the application Worker. Compare both the plain and versioned icon URLs after deployment.

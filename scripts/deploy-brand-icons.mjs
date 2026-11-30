@@ -30,16 +30,40 @@ try {
     join(assets, '_headers'),
     '/*\n  Cache-Control: public, max-age=0, must-revalidate\n  X-Content-Type-Options: nosniff\n'
   );
+  const paths = icons.map(icon => `/${icon}`);
+  // Cloudflare matches route patterns against the full URL, including its query.
+  // Route the versioned forms here, then restrict servicing to the exact paths.
+  writeFileSync(
+    join(staging, 'worker.mjs'),
+    `
+const iconPaths = new Set(${JSON.stringify(paths)});
+export default {
+  fetch(request, env) {
+    if ((request.method === 'GET' || request.method === 'HEAD')
+      && iconPaths.has(new URL(request.url).pathname)) {
+      return env.ASSETS.fetch(request);
+    }
+    return fetch(request);
+  }
+};
+`
+  );
   const config = join(staging, 'wrangler.json');
   writeFileSync(
     config,
     JSON.stringify({
       name: 'bz-rocks-brand-icons',
       compatibility_date: '2026-10-01',
+      main: './worker.mjs',
       workers_dev: false,
       preview_urls: false,
-      assets: { directory: './public', not_found_handling: 'none' },
-      routes: icons.map(icon => ({ pattern: `${host}/${icon}`, zone_name: host }))
+      assets: {
+        directory: './public',
+        binding: 'ASSETS',
+        run_worker_first: true,
+        not_found_handling: 'none'
+      },
+      routes: paths.map(path => ({ pattern: `${host}${path}*`, zone_name: host }))
     })
   );
   execFileSync(process.execPath, [wrangler, 'deploy', '--config', config, ...process.argv.slice(2)], {
