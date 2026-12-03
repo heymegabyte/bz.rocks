@@ -49,6 +49,7 @@ const MINIMAX_MODEL = 'MiniMax-Hailuo-02';
 const MINIMAX_BASE = 'https://api.minimax.io/v1';
 const MINIMAX_FAL = process.env.MINIMAX_FAL === '1'; // MINIMAX_FAL=1 → SAME MiniMax Hailuo-02 model, but billed via Fal (when the native token plan is exhausted; keeps the lead consistent with native-MiniMax clips)
 const MINIMAX_FAL_MODEL = 'fal-ai/minimax/hailuo-02/pro/text-to-video'; // 1080p, 6s t2v
+const MINIMAX_FAL_I2V_MODEL = 'fal-ai/minimax/hailuo-02/pro/image-to-video';
 const SEEDANCE = process.env.SEEDANCE === '1'; // SEEDANCE=1 → ByteDance Seedance 2.5 via Fal (top-tier model, 4-30s, 720p native)
 const SEEDANCE_MODEL = 'bytedance/seedance-2.5/text-to-video';
 const SEEDANCE_REF_MODEL = 'bytedance/seedance-2.5/reference-to-video'; // character consistency via a hero reference pack
@@ -89,8 +90,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function token() {
   if (process.env.FAL_ADMIN_API_KEY) return process.env.FAL_ADMIN_API_KEY.trim();
+  // .dev.vars fallback (gitignored) — consistent with minimaxToken(); lets MINIMAX_FAL/SEEDANCE
+  // work by dropping FAL_ADMIN_API_KEY=... next to MINIMAX_API_KEY, no env/get-secret needed.
+  try {
+    const dv = await readFile(path.join(ROOT, '.dev.vars'), 'utf8');
+    const m = dv.match(/^FAL_ADMIN_API_KEY=(.+)$/m);
+    if (m) return m[1].trim().replace(/^["']|["']$/g, '');
+  } catch {}
   const { stdout } = await execFileP('/Users/Apple/.local/bin/get-secret', ['FAL_ADMIN_API_KEY']);
-  if (!stdout.trim()) throw new Error('FAL_ADMIN_API_KEY not available');
+  if (!stdout.trim()) throw new Error('FAL_ADMIN_API_KEY not available (set it in .dev.vars, env, or get-secret)');
   return stdout.trim();
 }
 
@@ -161,8 +169,13 @@ async function veoClip(tok, shot, heroFrame, heroPack) {
   let model, input;
   if (MINIMAX_FAL) {
     // SAME Hailuo-02 model as the native rail, via Fal billing — consistent look, no negative_prompt param.
-    model = MINIMAX_FAL_MODEL;
-    input = { prompt, prompt_optimizer: true };
+    if (shot.useHeroAsFirstFrame && heroFrame) {
+      model = MINIMAX_FAL_I2V_MODEL;
+      input = { prompt, image_url: await dataUri(heroFrame), prompt_optimizer: true };
+    } else {
+      model = MINIMAX_FAL_MODEL;
+      input = { prompt, prompt_optimizer: true };
+    }
   } else if (SEEDANCE) {
     if (shot.seedanceRef && heroPack && heroPack.length) {
       // reference-to-video: lock the lead's exact face + armor to the hero pack across every shot
@@ -508,12 +521,15 @@ async function run() {
     const tok = await token();
     // Hero reference still — i2v identity continuity only; skipped in T2V (no keyframe).
     const lead = m.characters?.[0];
+    const cachedHero = path.join(REF, 'hero.jpg');
     const heroFrame =
-      !T2V && !SEEDANCE && !MINIMAX_FAL && lead
-        ? await flux(
+      !T2V && !SEEDANCE && lead
+        ? MINIMAX_FAL && existsSync(cachedHero)
+          ? cachedHero
+          : await flux(
             tok,
             `${lead.description} Full-body hero portrait, standing resolute, bronze scale-mail, one notched sword, rain and distant firelight, cinematic key light`,
-            path.join(REF, 'hero.jpg'),
+            cachedHero,
             'hero'
           )
         : null;
