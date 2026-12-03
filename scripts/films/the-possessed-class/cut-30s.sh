@@ -13,8 +13,8 @@ AUDIO="$ROOT/public/audio/$ID.mp3"
 OUT="$ROOT/scripts/films/$ID/opening-30s.mp4"
 mkdir -p "$WORK"
 
-shots=(p0 p1 p2 p3 p4 p5)
-lens=(6.0 4.5 3.5 4.0 6.0 6.0)   # sum = 30.0
+shots=(m0 m1 m2 m3 m4 m5)
+lens=(5.0 5.0 5.0 5.0 5.0 5.0)   # sum = 30.0 (each MiniMax clip is 6s; take first 5s)
 
 : > "$WORK/list.txt"
 for i in "${!shots[@]}"; do
