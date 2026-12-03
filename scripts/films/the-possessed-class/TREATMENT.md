@@ -4,6 +4,12 @@
 **Runtime:** 5:01 · **Opening delivered:** first 0:30 · **Format:** music-video · **Aspect:** 2.39:1
 **Wisdom anchor:** *"Perfect love casts out fear." — 1 John 4:18*
 
+> **Delivered opening variant (2026-12-02, Brian's redirect):** the shipped `opening-30s.mp4` is a
+> **mirror-dance** cut — one drop-dead-gorgeous woman dancing artistically in a mirror-dominated funhouse
+> with rotating/orbiting photography (`make-mirror-dance.mjs`), fine-art editorial/sensual (tasteful — the
+> image model's ceiling). The narrative treatment below stays the full-film vision; fluid dance + explicit
+> sensuality await a funded video rail.
+
 ---
 
 ## The blow-up (what the idea became)
