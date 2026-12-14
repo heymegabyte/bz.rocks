@@ -25,7 +25,9 @@ const COLLAPSE_MAX = 3; // >N distinct lines sharing one start = collapsed
 // Whisper-can't-hear-this tracks: correct lyrics, un-alignable audio. Timing is
 // best-effort; words are authoritative. Exempt from the match-rate floor only.
 const MATCH_RATE_EXEMPT = new Set([
-  'cbo-pen' // rapid economic-number rap — Whisper hears "4 4 9 1 9"; lyrics are correct
+  'cbo-pen', // rapid economic-number rap — Whisper hears "4 4 9 1 9"; lyrics are correct
+  'voh-rah-mor-ah', // non-lexical invented-language chant ("Voh—rah…") — Whisper (en) can't transcribe; lyrics correct
+  'aelia-lumara' // stylized/non-English sung vocals — few alignable English anchors; lyrics correct
 ]);
 
 const files = (await readdir(LYRICS_DIR)).filter(f => f.endsWith('.json'));

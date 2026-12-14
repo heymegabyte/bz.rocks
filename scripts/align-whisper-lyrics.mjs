@@ -30,6 +30,7 @@
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { STATIC_LYRICS } from '../src/lyrics-static.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const DATA_TS = resolve(ROOT, 'src/data.ts');
@@ -57,9 +58,13 @@ function parseTracks(src) {
       const id = b.match(/id:\s*['"]([^'"]+)['"]/)?.[1];
       const lyricsBlock = b.match(/lyrics:\s*\[([\s\S]*?)\n\s{4}\]/)?.[1] ?? '';
       // Match both 'single' and "double" quoted lyric strings.
-      const lines = [...lyricsBlock.matchAll(/(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g)].map(m =>
+      const dataLines = [...lyricsBlock.matchAll(/(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g)].map(m =>
         (m[1] ?? m[2] ?? '').replace(/\\'/g, "'").replace(/\\"/g, '"')
       );
+      // Lyrics live in src/lyrics-static.ts (STATIC_LYRICS) — the runtime's source
+      // of truth; prefer it, fall back to any legacy inline data.ts lyrics: block.
+      const staticLines = id ? STATIC_LYRICS[id] : null;
+      const lines = staticLines && staticLines.length ? staticLines : dataLines;
       return id ? { id, lines } : null;
     })
     .filter(Boolean);
