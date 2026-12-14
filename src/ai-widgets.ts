@@ -8,6 +8,19 @@
  * required for this build).
  */
 
+import {
+  renderWidget as renderCatalogWidget,
+  WIDGET_CSS as CATALOG_WIDGET_CSS
+} from '@theme.tools/blog/widgets';
+
+/**
+ * The canonical @theme.tools/blog widget stylesheet. Re-exported so any host
+ * that renders catalog-delegated widgets (pricing / cta / link-card) can inject
+ * it exactly once alongside the markup. In a browser context `renderWidgets`
+ * injects it automatically via `ensureCatalogWidgetCss()`.
+ */
+export const WIDGET_CSS: string = CATALOG_WIDGET_CSS;
+
 export type AiChatWidgetKind =
   | 'text-card'
   | 'cta'
@@ -404,21 +417,41 @@ function renderTextCard(w: TextCardWidget): string {
   return `<section class="aichat__widget aichat__widget--text" role="group">${title}<p class="aichat__w-body">${escapeHtml(w.body)}</p></section>`;
 }
 
+/**
+ * Delegate to the @theme.tools/blog `cta` widget. URLs are pre-sanitized with
+ * the in-house `safeUrl` (the catalog only HTML-escapes hrefs, so this preserves
+ * our `javascript:`/`data:` → `#` security invariant). The catalog throws on a
+ * malformed shape; we fall back to a text card rather than drop the widget.
+ */
 function renderCta(w: CtaWidget): string {
-  const body = w.body ? `<p class="aichat__w-body">${escapeHtml(w.body)}</p>` : '';
-  const ph = safeUrl(w.primary.href);
-  const sh = w.secondary ? safeUrl(w.secondary.href) : '';
-  const sec = w.secondary
-    ? `<a class="aichat__w-btn aichat__w-btn--ghost" href="${sh}"${externalAttrs(sh)}>${escapeHtml(w.secondary.label)}</a>`
-    : '';
-  return `<section class="aichat__widget aichat__widget--cta"><header class="aichat__w-title">${escapeHtml(w.title)}</header>${body}<div class="aichat__w-actions"><a class="aichat__w-btn" href="${ph}"${externalAttrs(ph)}>${escapeHtml(w.primary.label)}</a>${sec}</div></section>`;
+  try {
+    return renderCatalogWidget('cta', {
+      title: w.title,
+      body: w.body,
+      primary: { href: safeUrl(w.primary.href), label: w.primary.label },
+      secondary: w.secondary && { href: safeUrl(w.secondary.href), label: w.secondary.label }
+    });
+  } catch {
+    return renderTextCard({ kind: 'text-card', title: w.title, body: w.body ?? '' });
+  }
 }
 
+/**
+ * Delegate to the @theme.tools/blog `link-card` widget. `href` is pre-sanitized
+ * via `safeUrl` to keep the scheme allow-list. Falls back to a text card if the
+ * catalog rejects the shape.
+ */
 function renderLinkCard(w: LinkCardWidget): string {
-  const href = safeUrl(w.href);
-  const desc = w.description ? `<p class="aichat__w-body">${escapeHtml(w.description)}</p>` : '';
-  const badge = w.badge ? `<span class="aichat__w-badge">${escapeHtml(w.badge)}</span>` : '';
-  return `<a class="aichat__widget aichat__widget--link" href="${href}"${externalAttrs(href)}>${badge}<header class="aichat__w-title">${escapeHtml(w.title)}</header>${desc}</a>`;
+  try {
+    return renderCatalogWidget('link-card', {
+      href: safeUrl(w.href),
+      title: w.title,
+      description: w.description,
+      badge: w.badge
+    });
+  } catch {
+    return renderTextCard({ kind: 'text-card', title: w.title, body: w.description ?? '' });
+  }
 }
 
 function renderPhoto(w: PhotoWidget): string {
@@ -465,44 +498,74 @@ function renderAlbumCard(w: AlbumCardWidget): string {
   return `<a class="aichat__widget aichat__widget--album" href="${href}"${externalAttrs(href)} data-album-id="${escapeHtml(w.albumId)}">${cover}<div class="aichat__w-album-meta"><header class="aichat__w-title">${escapeHtml(w.name)}</header>${tag}<small>${w.trackCount} tracks</small></div></a>`;
 }
 
+/**
+ * Delegate to the @theme.tools/blog `pricing` widget. The optional cta's href is
+ * pre-sanitized via `safeUrl`. Falls back to a text card if the catalog rejects
+ * the shape (e.g. an empty `features` list).
+ */
 function renderPricingCard(w: PricingCardWidget): string {
-  const cadence = w.cadence ? `<small class="aichat__w-cadence">${escapeHtml(w.cadence)}</small>` : '';
-  const features = w.features
-    .slice(0, 12)
-    .map(f => `<li>${escapeHtml(f)}</li>`)
-    .join('');
-  const cta = w.cta
-    ? `<a class="aichat__w-btn" href="${safeUrl(w.cta.href)}"${externalAttrs(safeUrl(w.cta.href))}>${escapeHtml(w.cta.label)}</a>`
-    : '';
-  return `<section class="aichat__widget aichat__widget--pricing"><header class="aichat__w-title">${escapeHtml(w.tier)}</header><strong class="aichat__w-price">${escapeHtml(w.price)}</strong>${cadence}<ul class="aichat__w-features">${features}</ul>${cta}</section>`;
+  try {
+    return renderCatalogWidget('pricing', {
+      tier: w.tier,
+      price: w.price,
+      cadence: w.cadence,
+      features: w.features,
+      cta: w.cta && { href: safeUrl(w.cta.href), label: w.cta.label }
+    });
+  } catch {
+    return renderTextCard({ kind: 'text-card', title: w.tier, body: w.price });
+  }
 }
 
+/**
+ * Delegate to the @theme.tools/blog `faq` widget (a Q&A `<details>` accordion,
+ * near-identical to the in-house shape). The catalog REQUIRES a non-empty `title`,
+ * so we supply "FAQ" when the optional in-house title is absent, and it throws on
+ * any empty q/a — we fall back to a text card rather than drop the widget. No URLs
+ * are involved, so no `safeUrl` pre-sanitization is needed here.
+ */
 function renderFaq(w: FaqAccordionWidget): string {
-  const title = w.title ? `<header class="aichat__w-title">${escapeHtml(w.title)}</header>` : '';
-  const items = w.items
-    .slice(0, 20)
-    .map(
-      it =>
-        `<details class="aichat__w-faq-item"><summary>${escapeHtml(it.q)}</summary><p>${escapeHtml(it.a)}</p></details>`
-    )
-    .join('');
-  return `<section class="aichat__widget aichat__widget--faq">${title}${items}</section>`;
+  try {
+    return renderCatalogWidget('faq', {
+      title: w.title && w.title.trim() ? w.title : 'FAQ',
+      items: (w.items ?? []).slice(0, 20).map(it => ({ q: it.q, a: it.a }))
+    });
+  } catch {
+    const body = (w.items ?? []).map(it => `${it.q}\n${it.a}`).join('\n\n');
+    return renderTextCard({ kind: 'text-card', title: w.title ?? 'FAQ', body });
+  }
 }
 
+/**
+ * Delegate to the @theme.tools/blog `table` widget (a generic headers+rows data
+ * table). The catalog is strict: it REQUIRES a non-empty `columns`, string-only
+ * cells, and each row's length to EQUAL `columns.length`. The in-house shape is
+ * looser (ragged rows, non-string cells tolerated), so we normalize before
+ * delegating — slice/pad every row to exactly `headers.length` and coerce each
+ * cell to a string — which preserves the historical "extra cells dropped"
+ * behavior without the catalog throwing. No URLs are involved, so no `safeUrl`
+ * pre-sanitization is needed. Falls back to a text card if the catalog still
+ * rejects the shape (e.g. an empty `headers` array).
+ */
 function renderMiniTable(w: MiniTableWidget): string {
-  const caption = w.caption ? `<caption>${escapeHtml(w.caption)}</caption>` : '';
-  const head = w.headers.map(h => `<th scope="col">${escapeHtml(h)}</th>`).join('');
-  const body = w.rows
-    .slice(0, 50)
-    .map(
-      r =>
-        `<tr>${r
-          .slice(0, w.headers.length)
-          .map(c => `<td>${escapeHtml(c)}</td>`)
-          .join('')}</tr>`
-    )
-    .join('');
-  return `<table class="aichat__widget aichat__widget--table">${caption}<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  try {
+    const columns = (w.headers ?? []).map(h => String(h));
+    const rows = (w.rows ?? []).slice(0, 50).map(r => {
+      const cells = Array.isArray(r) ? r : [];
+      // Normalize to exactly columns.length: extras dropped, short rows padded.
+      return columns.map((_, i) => String(cells[i] ?? ''));
+    });
+    return renderCatalogWidget('table', {
+      caption: w.caption,
+      columns,
+      rows
+    });
+  } catch {
+    const body = (w.rows ?? [])
+      .map(r => (Array.isArray(r) ? r.map(c => String(c ?? '')).join(' · ') : ''))
+      .join('\n');
+    return renderTextCard({ kind: 'text-card', title: w.caption, body });
+  }
 }
 
 function renderStatCard(w: StatCardWidget): string {
@@ -511,16 +574,29 @@ function renderStatCard(w: StatCardWidget): string {
   return `<section class="aichat__widget aichat__widget--stat"><span class="aichat__w-label">${escapeHtml(w.label)}</span><strong class="aichat__w-value">${escapeHtml(w.value)}</strong>${delta}${hint}</section>`;
 }
 
+/**
+ * Delegate to the @theme.tools/blog `timeline` widget. The catalog event is
+ * `{ label, body }` (both required, non-empty) and the widget REQUIRES a non-empty
+ * `title`; the in-house item is `{ when, title, body? }`. We map `when`→`label` and
+ * fold the in-house item headline (+ optional body) into the required catalog `body`
+ * so no field is dropped, and supply a "Timeline" fallback heading. Falls back to a
+ * text card if the catalog rejects the shape (e.g. an empty `when`/`title`).
+ */
 function renderTimeline(w: TimelineWidget): string {
-  const title = w.title ? `<header class="aichat__w-title">${escapeHtml(w.title)}</header>` : '';
-  const items = w.items
-    .slice(0, 30)
-    .map(
-      it =>
-        `<li><time>${escapeHtml(it.when)}</time><strong>${escapeHtml(it.title)}</strong>${it.body ? `<p>${escapeHtml(it.body)}</p>` : ''}</li>`
-    )
-    .join('');
-  return `<section class="aichat__widget aichat__widget--timeline">${title}<ol>${items}</ol></section>`;
+  try {
+    return renderCatalogWidget('timeline', {
+      title: w.title && w.title.trim() ? w.title : 'Timeline',
+      events: (w.items ?? []).slice(0, 30).map(it => ({
+        label: it.when,
+        body: it.body && it.body.trim() ? `${it.title} — ${it.body}` : it.title
+      }))
+    });
+  } catch {
+    const body = (w.items ?? [])
+      .map(it => `${it.when}: ${it.title}${it.body ? ` — ${it.body}` : ''}`)
+      .join('\n');
+    return renderTextCard({ kind: 'text-card', title: w.title ?? 'Timeline', body });
+  }
 }
 
 function renderCommandPalette(w: CommandPaletteWidget): string {
@@ -975,11 +1051,32 @@ export function renderWidget(w: unknown): string {
 }
 
 /**
+ * Inject the @theme.tools/blog `WIDGET_CSS` into the document head exactly once,
+ * so catalog-delegated widgets (pricing / cta / link-card) are styled wherever
+ * ai-widgets markup is emitted. Idempotent + DOM-guarded (no-op under SSR/tests).
+ */
+let catalogCssInjected = false;
+export function ensureCatalogWidgetCss(): void {
+  if (catalogCssInjected) return;
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('tt-widget-css')) {
+    catalogCssInjected = true;
+    return;
+  }
+  const style = document.createElement('style');
+  style.id = 'tt-widget-css';
+  style.textContent = WIDGET_CSS;
+  document.head.appendChild(style);
+  catalogCssInjected = true;
+}
+
+/**
  * Render a widget bundle below an assistant message. Returns an empty string
  * when there are no widgets so callers can append unconditionally.
  */
 export function renderWidgets(widgets?: AiChatWidget[] | null): string {
   if (!Array.isArray(widgets) || !widgets.length) return '';
+  ensureCatalogWidgetCss();
   const slice = widgets.slice(0, 24);
   const rendered = slice.map(renderWidget).filter(Boolean).join('');
   if (!rendered) return '';

@@ -88,3 +88,7 @@ The cast receiver at `cast-receiver/` is bundled and served from the same worker
 - KV writes are eventually consistent. A play count might lag a few seconds.
 - The audio edge cache absorbs 503s from the assets origin with exponential backoff (75 → 225 → 675 ms). If a track is genuinely missing, the worker returns 503 with `Retry-After: 5`.
 - AI chat is rate-limited per IP at 6 seconds. Tab-spammers see 429, not a leaked Anthropic bill.
+
+## Icon-only release
+
+Run `node scripts/deploy-brand-icons.mjs` to publish the committed browser icons, install images, and web manifest without replacing the application Worker. The icon Worker serves only the committed icon paths and their versioned URLs. Other requests continue to use the application Worker. Compare both the plain and versioned icon URLs after deployment.
