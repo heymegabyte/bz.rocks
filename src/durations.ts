@@ -166,7 +166,19 @@ export const TRACK_DURATIONS: Record<string, number> = {
   "paper-planes-to-paradise": 190,
   "sidewalk-picasso": 254,
   "watch-the-stars-come-out": 217,
-  "fourteen-fins": 210
+  "fourteen-fins": 210,
+  "ambrosia": 201,
+  "ambrosia-rigel-mix": 272,
+  "more-ambrosia": 241,
+  "a-little-more": 280,
+  "more": 271,
+  "leave-a-light-alight": 310,
+  "dont-go-stealing-my-heart": 181,
+  "dont-go-stealing-antares-mix": 157,
+  "lost-my-ticket": 177,
+  "voh-rah-mor-ah": 102,
+  "aelia-lumara": 184,
+  "hold-fast-to-dreams": 295
 };
 
 export const TRACK_BYTES: Record<string, number> = {
@@ -333,5 +345,17 @@ export const TRACK_BYTES: Record<string, number> = {
   "paper-planes-to-paradise": 4354385,
   "sidewalk-picasso": 5883971,
   "watch-the-stars-come-out": 4998206,
-  "fourteen-fins": 4791265
+  "fourteen-fins": 4791265,
+  "ambrosia": 6446741,
+  "ambrosia-rigel-mix": 8718485,
+  "more-ambrosia": 7707797,
+  "a-little-more": 8952725,
+  "more": 8680085,
+  "leave-a-light-alight": 9908117,
+  "dont-go-stealing-my-heart": 5787797,
+  "dont-go-stealing-antares-mix": 5037461,
+  "lost-my-ticket": 5659541,
+  "voh-rah-mor-ah": 3263381,
+  "aelia-lumara": 5888405,
+  "hold-fast-to-dreams": 9435797
 };

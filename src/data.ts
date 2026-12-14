@@ -19,7 +19,8 @@ const COVERS = {
   unnamed: '/art/unnamed.jpg',
   alice: '/art/cover-wake-up-alice.jpg',
   pause: '/art/cover-the-pause.jpg',
-  lanterns: '/art/cover-little-lanterns.jpg'
+  lanterns: '/art/cover-little-lanterns.jpg',
+  ambrosia: '/art/cover-ambrosia.jpg'
 };
 
 export const ALBUMS: Album[] = [
@@ -379,6 +380,29 @@ export const ALBUMS: Album[] = [
       'sidewalk-picasso',
       'watch-the-stars-come-out',
       'fourteen-fins'
+    ]
+  },
+  {
+    id: 'ambrosia',
+    name: 'Ambrosia',
+    cover: COVERS.ambrosia,
+    tagline: 'Twelve cravings for the food of the gods',
+    description: 'The newest drop — nectar-trap, electro-house, dark folk, and gospel-trap in one eclectic feast. Ambrosia and its Rigel mix, the hunger of “More” and “A Little More,” a lantern left alight, a heart worth guarding, and Langston Hughes carried on a New Orleans beat. Hold fast to dreams.',
+    accent: '#FFC861',
+    releasedAt: '2026-12-14',
+    trackIds: [
+      'ambrosia',
+      'ambrosia-rigel-mix',
+      'more-ambrosia',
+      'a-little-more',
+      'more',
+      'leave-a-light-alight',
+      'dont-go-stealing-my-heart',
+      'dont-go-stealing-antares-mix',
+      'lost-my-ticket',
+      'voh-rah-mor-ah',
+      'aelia-lumara',
+      'hold-fast-to-dreams'
     ]
   }
 ];
@@ -2243,6 +2267,138 @@ export const TRACKS: Track[] = [
     vibe: 'shark-pool patience gospel-pop',
     zone: { row: 35, col: 1 },
     wisdom: '“In quietness and trust is your strength.” — Isaiah 30:15'
+  },
+  {
+    id: 'ambrosia',
+    title: 'Ambrosia',
+    artist: 'bZ',
+    file: '/audio/ambrosia.mp3',
+    cover: COVERS.ambrosia,
+    album: 'ambrosia',
+    vibe: 'midnight-silver nectar trap',
+    zone: { row: 32, col: 0 },
+    wisdom: '“Taste and see that the Lord is good.” — Psalm 34:8'
+  },
+  {
+    id: 'ambrosia-rigel-mix',
+    title: 'Ambrosia (Rigel Mix)',
+    artist: 'bZ',
+    file: '/audio/ambrosia-rigel-mix.mp3',
+    cover: COVERS.ambrosia,
+    album: 'ambrosia',
+    vibe: '128bpm electro-house ambrosia rush',
+    zone: { row: 32, col: 1 },
+    wisdom: '“Man shall not live by bread alone.” — Matthew 4:4'
+  },
+  {
+    id: 'more-ambrosia',
+    title: 'More Ambrosia',
+    artist: 'bZ',
+    file: '/audio/more-ambrosia.mp3',
+    cover: COVERS.ambrosia,
+    album: 'ambrosia',
+    vibe: 'frantic dance-pop sugar rush',
+    zone: { row: 32, col: 2 },
+    wisdom: '“Give us this day our daily bread.” — Matthew 6:11'
+  },
+  {
+    id: 'a-little-more',
+    title: 'A Little More',
+    artist: 'bZ',
+    file: '/audio/a-little-more.mp3',
+    cover: COVERS.ambrosia,
+    album: 'ambrosia',
+    vibe: 'cinematic gospel-trap craving',
+    zone: { row: 32, col: 3 },
+    wisdom: '“Where your treasure is, there your heart will be also.” — Matthew 6:21'
+  },
+  {
+    id: 'more',
+    title: 'More',
+    artist: 'bZ',
+    file: '/audio/more.mp3',
+    cover: COVERS.ambrosia,
+    album: 'ambrosia',
+    vibe: 'orchestral electro-house hunger',
+    zone: { row: 32, col: 4 },
+    wisdom: '“The eye never has enough of seeing.” — Ecclesiastes 1:8'
+  },
+  {
+    id: 'leave-a-light-alight',
+    title: 'Leave a Light Alight',
+    artist: 'bZ',
+    file: '/audio/leave-a-light-alight.mp3',
+    cover: COVERS.ambrosia,
+    album: 'ambrosia',
+    vibe: 'cold-star orchestral lantern hymn',
+    zone: { row: 32, col: 5 },
+    wisdom: '“Let your light shine before others.” — Matthew 5:16'
+  },
+  {
+    id: 'dont-go-stealing-my-heart',
+    title: 'Don’t Go Stealing My Heart',
+    artist: 'bZ',
+    file: '/audio/dont-go-stealing-my-heart.mp3',
+    cover: COVERS.ambrosia,
+    album: 'ambrosia',
+    vibe: 'warm-tape heart-guard groove',
+    zone: { row: 32, col: 6 },
+    wisdom: '“Above all else, guard your heart.” — Proverbs 4:23'
+  },
+  {
+    id: 'dont-go-stealing-antares-mix',
+    title: 'Don’t Go Stealing My Heart (Antares Mix)',
+    artist: 'bZ',
+    file: '/audio/dont-go-stealing-antares-mix.mp3',
+    cover: COVERS.ambrosia,
+    album: 'ambrosia',
+    vibe: 'sparse close-miked heart-guard',
+    zone: { row: 32, col: 7 },
+    wisdom: '“Everything you do flows from the heart.” — Proverbs 4:23'
+  },
+  {
+    id: 'lost-my-ticket',
+    title: 'Lost My Ticket',
+    artist: 'bZ',
+    file: '/audio/lost-my-ticket.mp3',
+    cover: COVERS.ambrosia,
+    album: 'ambrosia',
+    vibe: 'industrial rap-metal protest',
+    zone: { row: 33, col: 0 },
+    wisdom: '“Let justice roll down like waters.” — Amos 5:24'
+  },
+  {
+    id: 'voh-rah-mor-ah',
+    title: 'Voh-Rah Mor-Ah',
+    artist: 'bZ',
+    file: '/audio/voh-rah-mor-ah.mp3',
+    cover: COVERS.ambrosia,
+    album: 'ambrosia',
+    vibe: 'incantatory dark post-punk',
+    zone: { row: 33, col: 1 },
+    wisdom: '“In the beginning was the Word.” — John 1:1'
+  },
+  {
+    id: 'aelia-lumara',
+    title: 'Aelia Lumara',
+    artist: 'bZ',
+    file: '/audio/aelia-lumara.mp3',
+    cover: COVERS.ambrosia,
+    album: 'ambrosia',
+    vibe: 'restless 6/8 dark-folk invocation',
+    zone: { row: 33, col: 2 },
+    wisdom: '“Let there be light.” — Genesis 1:3'
+  },
+  {
+    id: 'hold-fast-to-dreams',
+    title: 'Hold Fast to Dreams',
+    artist: 'bZ',
+    file: '/audio/hold-fast-to-dreams.mp3',
+    cover: COVERS.ambrosia,
+    album: 'ambrosia',
+    vibe: 'New Orleans gospel-trap meditation',
+    zone: { row: 33, col: 3 },
+    wisdom: '“Hold fast to dreams, for if dreams die, life is a broken-winged bird that cannot fly.” — Langston Hughes'
   }
 ];
 
