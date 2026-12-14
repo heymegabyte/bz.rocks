@@ -1165,6 +1165,30 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://bz.rocks/blog/reckless-grace-humanitarianism</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://bz.rocks/blog/songs-built-in-conversation</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://bz.rocks/blog/press-release-wake-up-alice</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://bz.rocks/blog/ambrosia-release</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://bz.rocks/world</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>

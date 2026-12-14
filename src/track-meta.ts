@@ -586,6 +586,13 @@ const CONTENT_PAGES_SEO: Array<{ slug: string; title: string; description: strin
     og: '/art/cover-wake-up-alice.jpg'
   },
   {
+    slug: 'blog/ambrosia-release',
+    title: 'New Release — bZ: Ambrosia (Twelve Cravings for the Food of the Gods)',
+    description:
+      'bZ drops Ambrosia: 12 tracks of nectar-trap, electro-house, dark folk, and gospel-trap about hunger, hope, and a heart worth guarding — ending on Langston Hughes’ “Hold fast to dreams.” Streaming at bz.rocks.',
+    og: '/art/cover-ambrosia.jpg'
+  },
+  {
     slug: 'about',
     title: 'About bZ — Newark hustle-gospel artist, theology, process',
     description:

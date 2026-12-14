@@ -175,6 +175,10 @@ export const CONTENT_PAGES: ContentPage[] = [
       <article class="contentpage__article">
         <p class="contentpage__lead">The songs are the center. The journal opens the control room: why they exist, what they are trying to change, and how they are made.</p>
         <div class="journal-grid">
+          <a class="journal-card" href="/blog/ambrosia-release" data-content-page="blog/ambrosia-release">
+            <img src="/art/cover-ambrosia.jpg" alt="Ambrosia album artwork — warm gold nectar glowing in the dark" loading="eager" decoding="async" />
+            <span class="journal-card__copy"><small>New release</small><strong>Ambrosia — Twelve Cravings for the Food of the Gods</strong><span>The newest drop: nectar-trap to gospel-trap, hunger answered with grace, closing on Langston Hughes.</span></span>
+          </a>
           <a class="journal-card" href="/blog/reckless-grace-humanitarianism" data-content-page="blog/reckless-grace-humanitarianism">
             <img src="/art/cover-reckless-grace.jpg" alt="Reckless Grace album artwork, glowing red against deep shadow" loading="eager" decoding="async" />
             <span class="journal-card__copy"><small>Impact</small><strong>Reckless Grace: Mercy Without Borders</strong><span>Why the album puts dignity, injustice, and humanitarian action in the spotlight.</span></span>
@@ -268,6 +272,30 @@ export const CONTENT_PAGES: ContentPage[] = [
         ${divider('about bZ')}
         <p>bZ is Brian Zalewski, a Newark-based solo artist building hustle-gospel at the intersection of street-real honesty and Christian devotional tradition. The project ships music, artwork, a cinematic listening experience, and distribution from a single studio.</p>
         <p><strong>Listen:</strong> <a href="/wake-up-alice">Wake Up, Alice →</a> &nbsp; <strong>Press kit:</strong> <a href="/press" data-content-page="press">bz.rocks/press →</a> &nbsp; <a href="/blog" data-content-page="blog">All journal stories →</a></p>
+      </article>`
+  },
+  {
+    slug: 'blog/ambrosia-release',
+    title: 'Ambrosia — Twelve Cravings for the Food of the Gods',
+    eyebrow: 'new release · 4 min read',
+    description:
+      'bZ releases Ambrosia — twelve cravings for the food of the gods. Nectar-trap, electro-house, dark folk, and gospel-trap in one eclectic feast, closing on Langston Hughes carried on a New Orleans beat.',
+    ogImage: '/art/cover-ambrosia.jpg',
+    metaTitle: 'New Release — bZ: Ambrosia (Twelve Cravings for the Food of the Gods)',
+    metaDescription:
+      'bZ drops Ambrosia: 12 tracks of nectar-trap, electro-house, dark folk, and gospel-trap about hunger, hope, and a heart worth guarding — ending on Langston Hughes’ “Hold fast to dreams.” Streaming at bz.rocks.',
+    jsonLdType: 'Article',
+    render: () => `
+      <article class="contentpage__article journal-article">
+        ${figure('/art/cover-ambrosia.jpg', 'Ambrosia album artwork — warm gold nectar glowing in the dark', 'Ambrosia: twelve cravings for the food of the gods — hunger answered with grace.')}
+        <p class="contentpage__lead">bZ — the Newark hustle-gospel project of solo artist Brian Zalewski — releases <em>Ambrosia</em>, twelve cravings for the food of the gods, now streaming at <a href="/ambrosia">bz.rocks/ambrosia</a>. It is the newest chapter in a catalog that now spans <strong>${ALBUMS.length} albums and ${TRACKS.length} tracks</strong>, all written, produced, and shipped from one studio.</p>
+        ${pullquote('Hold fast to dreams, for if dreams die — life is a broken-winged bird that cannot fly.', 'Hold Fast to Dreams (after Langston Hughes)')}
+        ${divider('the feast')}
+        <p><em>Ambrosia</em> is an eclectic feast — nectar-trap, electro-house, dark folk, and gospel-trap at one table. It opens on the title craving and its driving <em>Rigel Mix</em>, runs through the pure hunger of <em>More Ambrosia</em>, <em>A Little More</em>, and <em>More</em>, then turns toward the light: a lantern left burning in <em>Leave a Light Alight</em>, a heart worth guarding in <em>Don’t Go Stealing My Heart</em> and its close-miked <em>Antares Mix</em>, the locked-out ache of <em>Lost My Ticket</em>, the incantations <em>Voh-Rah Mor-Ah</em> and <em>Aelia Lumara</em>, and a closing meditation that carries Langston Hughes on a New Orleans beat.</p>
+        ${divider('the argument')}
+        <p>The record keeps the catalog’s single sustained argument: appetite is not the enemy — hunger is the thing that points you home. The food of the gods was never kept from the ones who crave it hardest. It is hard but holy: street-real honesty inside a Christian devotional frame, mercy offered to the hungriest at the table.</p>
+        ${highlight('How it is made', 'Lyrics are handwritten and refined in conversation, then staged with Suno; vocals are aligned word-by-word with Whisper so the site’s karaoke and fullscreen lyrics follow every line even as you skip through a song; and the real-time visualizer is engineered on the Web Audio API. Taste stays human; the tools make the field of possibility larger.')}
+        <p><strong>Listen:</strong> <a href="/ambrosia">Ambrosia → ${ALBUMS.find(a => a.id === 'ambrosia')?.trackIds.length ?? 12} tracks</a> &nbsp; <strong>Press kit:</strong> <a href="/press" data-content-page="press">bz.rocks/press →</a> &nbsp; <a href="/blog" data-content-page="blog">All journal stories →</a></p>
       </article>`
   },
   // ═══ WORLD OF BZ (the lore) ════════════════════════════════════════════

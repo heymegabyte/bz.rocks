@@ -76,7 +76,8 @@ function main() {
   let contentSlugs = [];
   try {
     const cp = readFileSync(resolve(ROOT, 'src/content-pages.ts'), 'utf8');
-    const re = /\bslug:\s*'([a-z0-9-]+)'/g;
+    // Allow '/' so blog/* subpages (press release, articles) are indexed too.
+    const re = /\bslug:\s*'([a-z0-9/-]+)'/g;
     let m;
     while ((m = re.exec(cp)) !== null) contentSlugs.push(m[1]);
     contentSlugs = [...new Set(contentSlugs)];
