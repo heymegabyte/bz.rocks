@@ -321,16 +321,12 @@ export const ALBUMS: Album[] = [
     trackIds: [
       'wake-up-alice',
       'the-rabbit-is-only-a-rabbit',
-      'the-rabbit-ward-mix',
-      'the-rabbit-looking-glass-mix',
       'the-possessed-class',
       'control-room-in-your-mind',
       'the-alien-me-show',
       'the-7-11-prophecy',
       'above-the-grays',
-      'above-the-grays-nightfall',
       'last-call-at-the-hub',
-      'last-call-at-the-hub-late',
       'find-me-on-algenib',
       'dont-let-the-future-call-us'
     ]
@@ -1853,28 +1849,6 @@ export const TRACKS: Track[] = [
     wisdom: '“You’re entirely bonkers. But all the best people are.” — Lewis Carroll'
   },
   {
-    id: 'the-rabbit-ward-mix',
-    title: 'The Rabbit Is Only A Rabbit (Ward Mix)',
-    artist: 'bZ',
-    file: '/audio/the-rabbit-ward-mix.mp3',
-    cover: COVERS.alice,
-    album: 'wake-up-alice',
-    vibe: 'music-box ward reprise',
-    zone: { row: 30, col: 2 },
-    wisdom: '“Sometimes I’ve believed as many as six impossible things before breakfast.” — Lewis Carroll'
-  },
-  {
-    id: 'the-rabbit-looking-glass-mix',
-    title: 'The Rabbit Is Only A Rabbit (Looking-Glass Mix)',
-    artist: 'bZ',
-    file: '/audio/the-rabbit-looking-glass-mix.mp3',
-    cover: COVERS.alice,
-    album: 'wake-up-alice',
-    vibe: 'cello-haunted looking-glass take',
-    zone: { row: 30, col: 3 },
-    wisdom: '“If you don’t know where you’re going, any road will take you there.” — Lewis Carroll'
-  },
-  {
     id: 'the-possessed-class',
     title: 'The Possessed Class',
     artist: 'bZ',
@@ -1930,17 +1904,6 @@ export const TRACKS: Track[] = [
     wisdom: '“The truth will set you free.” — John 8:32'
   },
   {
-    id: 'above-the-grays-nightfall',
-    title: 'Above The Grays (Nightfall Mix)',
-    artist: 'bZ',
-    file: '/audio/above-the-grays-nightfall.mp3',
-    cover: COVERS.alice,
-    album: 'wake-up-alice',
-    vibe: 'orchestral-trap extended dusk',
-    zone: { row: 31, col: 1 },
-    wisdom: '“The light shines in the darkness, and the darkness has not overcome it.” — John 1:5'
-  },
-  {
     id: 'last-call-at-the-hub',
     title: 'Last Call at the Hub',
     artist: 'bZ',
@@ -1950,17 +1913,6 @@ export const TRACKS: Track[] = [
     vibe: 'cosmic-noir departures lounge',
     zone: { row: 31, col: 2 },
     wisdom: '“Two roads diverged in a wood, and I took the one less traveled by.” — Robert Frost'
-  },
-  {
-    id: 'last-call-at-the-hub-late',
-    title: 'Last Call at the Hub (Late Mix)',
-    artist: 'bZ',
-    file: '/audio/last-call-at-the-hub-late.mp3',
-    cover: COVERS.alice,
-    album: 'wake-up-alice',
-    vibe: 'after-hours black-glass jazz',
-    zone: { row: 31, col: 3 },
-    wisdom: '“The cave you fear to enter holds the treasure you seek.” — Joseph Campbell'
   },
   {
     id: 'find-me-on-algenib',
@@ -2173,7 +2125,7 @@ export const TRACKS: Track[] = [
   },
   {
     id: 'mercy-tree-gray-mix',
-    title: 'Mercy Tree (Gray Mix)',
+    title: 'Mercy Tree (Sirius Mix)',
     artist: 'bZ',
     file: '/audio/mercy-tree-gray-mix.mp3',
     cover: COVERS.lanterns,
@@ -2217,7 +2169,7 @@ export const TRACKS: Track[] = [
   },
   {
     id: 'a-hundred-books-longform',
-    title: 'A Hundred Books, One Life (Longform Mix)',
+    title: 'A Hundred Books, One Life (Vega Mix)',
     artist: 'bZ',
     file: '/audio/a-hundred-books-longform.mp3',
     cover: COVERS.lanterns,

@@ -29,10 +29,10 @@ test('new albums render, a track plays, lyrics show, no console errors', async (
   await page.goto(`${BASE}/wake-up-alice`, { waitUntil: 'domcontentloaded' });
   await dismissAutoplayPrompt(page);
 
-  // 3. All 14 tracks of the album render, including an alt-mix + a duet.
+  // 3. The album's tracks render, including the Rabbit base cut + a duet.
   const rows = page.locator('a.trackrow[data-track]');
   await expect(rows.first()).toBeVisible({ timeout: 15000 });
-  await expect(page.locator('a.trackrow[data-track="the-rabbit-looking-glass-mix"]')).toBeVisible();
+  await expect(page.locator('a.trackrow[data-track="the-rabbit-is-only-a-rabbit"]')).toBeVisible();
   await expect(page.locator('a.trackrow[data-track="find-me-on-algenib"]')).toBeVisible();
 
   // 4. Click a track → playback starts on the persistent audio element.
