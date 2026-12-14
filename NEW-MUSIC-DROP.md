@@ -67,3 +67,44 @@ player (`/embed/*`), newsletter (`/api/subscribe` → Listmonk), `llms.txt`, per
 (`/press/<track>`), the new press release. Recommended next (cheap, owned): DistroKid HyperFollow
 pre-save link on each album header (`AlbumLinks.preSave` field already exists), a Spotify "Canvas"
 loop from each album's visualizer frame, and a `/blog` RSS item per release for syndication.
+
+## 📌 Session 2 update (2026-12-14) — DistroKid + WAV pipeline
+
+### ✅ Ambrosia on DistroKid — FILLED, ready for your submit
+
+The **Ambrosia** album is fully filled on `distrokid.com/new/` (tab left open in your Chrome):
+album title, 12 track titles, 12 lossless audio files (3 WAV + 9 FLAC), 12 songwriters
+(Brian Zalewski), 3000×3000 artwork, English, Christian/Gospel + Hip Hop/Rap, and the
+**AI-generation disclosure on all 12** (Music composed by AI + All of the audio performed by AI;
+Lyrics NOT AI — your own). **Zero validation errors.** Only the final paid "distribute" button is
+left for you to click.
+
+### 🔁 3 existing albums — assets staged, WAV pull is FREE + resumable
+
+`Wake Up, Alice` (10), `The Pause` (14), `Little Lanterns` (14) still need lossless audio for
+DistroKid. Key finding: **these released tracks are already UNLOCKED on Suno — WAV re-download
+costs 0 credits** (the download endpoint returns 200, not 402/403). Staged so far in
+`~/Downloads/suno-dk/<album>/`:
+
+- **Artwork**: 3000×3000 `cover-3000.jpg` for all 3 albums ✓
+- **WAVs**: 2/38 pulled (`wake-up-alice`, `the-rabbit-is-only-a-rabbit`). The other 36 are
+  **triggered + rendering server-side** (Suno generates WAVs on-demand, slowly + throttled — a
+  time-gate, not a credit/capability gate). They will cache; a later pull is instant + free.
+
+### How to pull the remaining WAVs (one-time, ~free)
+
+1. Open `suno.com/me` in your logged-in Chrome. Capture a fresh Bearer by hooking `window.fetch`
+   (the `__session` Clerk cookie alone 401s — the API needs the `Authorization: Bearer` header),
+   or re-run the browsermcp flow in `scripts/suno-asset-download-recipe.md`.
+2. `GET https://suno.com/a/api/download/clip/<sourceId>?format=wav` with the Bearer → poll until
+   `{download_url}` (a signed `..._paid_wm.wav` S3 URL = your Premier **commercial** download).
+3. Pipe `{ "<slug>": "<signed-url>", ... }` into **`scripts/dk-fetch-wavs.mjs`** — it maps each
+   slug to its album dir and writes `~/Downloads/suno-dk/<album>/<slug>.wav` (skips existing).
+   SourceIds for all 38 tracks are in `src/suno-meta.ts` / `src/data.ts`.
+
+### DistroKid upload order (structural constraint)
+
+`distrokid.com/new/` holds **one** in-progress upload at a time, so the 3 existing albums can't be
+pre-filled simultaneously — submit **Ambrosia** first, then fill each next album (same recipe: title/
+artist `bZ`/genre/language/cover `cover-3000.jpg`/per-track titles + songwriter + the AI disclosure).
+Track orders live in `src/data.ts` `ALBUMS[].trackIds`.
