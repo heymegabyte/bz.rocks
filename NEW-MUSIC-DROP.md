@@ -141,3 +141,30 @@ serialized; the only 2 that completed were polled repeatedly early. Bulk paralle
 cache them. So the 36 remaining WAVs need **sustained per-track polling** — free + resumable
 (`scripts/dk-fetch-wavs.mjs`), but Suno-render-gated, not forceable in one session. Same gate applies
 to stems + the 9 remaining Ambrosia MP4s.
+
+## 📌 Session 4 update (2026-12-14) — DistroKid audio 48/50 (the 50MB wall, SOLVED)
+
+**Root cause of the "19 FLACs can't upload" wall: it was browsermcp's upload-buffer cap (~50MB), NOT
+DistroKid's** (DistroKid itself has no size cap). Fix = re-encode each oversized staged FLAC to
+DistroKid-legal **CD-spec: 44.1kHz / 16-bit / FLAC `-compression_level 12`**, with a **16kHz low-pass
+fallback** for the few still over (safe — the source is a 183kbps MP3 already band-limited ~16kHz).
+
+- New reusable script **`scripts/dk-shrink-flac.mjs`** → `~/Downloads/suno-dk/<album>/dk-ready/<id>.flac`.
+  Cleared **17 of 19** oversized files under the cap; all decode-clean with source-matching durations.
+- Uploaded via browsermcp `upload :nth-match(input[name='file'],N) /abs/path` into each tab's empty
+  slots (N = 1-indexed track order, mapped via a read-only title probe — never trust position blindly).
+- **Result: Ambrosia 12/12 · Little Lanterns 14/14 · Wake Up, Alice 9/10 · The Pause 13/14 = 48/50.**
+  All 4 albums: metadata + 3000px art + genre/language/songwriter + AI disclosure complete.
+
+### The last 2 slots — Brian's ~15-second manual drag
+
+`the-pause/pause.flac` (~6:47, 51MB) + `wake-up-alice/the-7-11-prophecy.flac` (~6:37, 53MB) are dense
+6-min tracks that **floor at ~51-53MB** as DistroKid-legal lossless — over browsermcp's cap (only an
+8kHz telephone low-pass fit, rejected as too degraded). cua-driver's no-cap CDP `browser_set_input_files`
+is **permission-blocked** (`existing-profile` attach needs a `--grant existing-profile` launch grant;
+immutable this session). So drag these 2 in by hand (DistroKid has no cap): clean files staged at
+`~/Downloads/suno-dk/{the-pause/dk-ready/pause.flac, wake-up-alice/dk-ready/the-7-11-prophecy.flac}`
+(+ full-quality originals one dir up). Then the paid **"distribute"** on all 4 albums is yours.
+
+Keep the 4 DistroKid tabs OPEN until submit — attachments live client-side in the tab (they persisted
+across the session gap, so an open tab is safe; a reload would clear them).
