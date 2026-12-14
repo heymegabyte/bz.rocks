@@ -1311,117 +1311,77 @@ function setupShell(root: HTMLElement) {
         <span class="topbar__title-mute">now playing —</span>
         <span class="topbar__title-text" id="npChrome">press play</span>
       </div>
-      <!-- Story-mode chip rail. Replaces the normal topbar nav when the
-           Story button is engaged. Page chips for direct navigation; click
-           the ✕ to exit story-mode and restore the normal topbar. -->
-      <nav class="topbar__story-nav" id="topbarStoryNav" aria-label="Story pages" hidden>
-        <!-- Mobile (≤768px): single trigger that opens the dropdown sheet
-             below. Desktop (>768px): chip rail is the nav. CSS toggles
-             which one is visible. -->
-        <button id="btnStoryNavMobile" class="topbar__story-mobile-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="topbarStoryNavSheet">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          <span id="topbarStoryNavMobileLabel">Story</span>
-          <svg class="topbar__story-mobile-caret" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
-        </button>
-        <a href="/" class="topbar__story-home" id="btnStoryHome" data-story-home aria-label="Back to home">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12 12 4l9 8"/><path d="M5 10v10h14V10"/></svg>
-          <span>Home</span>
-        </a>
-        <div class="topbar__story-nav-chips" id="topbarStoryNavChips"></div>
-        <div class="topbar__story-sheet" id="topbarStoryNavSheet" role="menu" aria-labelledby="btnStoryNavMobile" hidden></div>
-        <button id="btnStoryNavClose" class="topbar__story-nav-close" type="button" aria-label="Exit story mode">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-        </button>
-      </nav>
       <nav class="topbar__nav" id="topbarMainNav" aria-label="Site">
-        <button id="btnSearch" class="topbar__search" type="button" aria-label="Search tracks (⌘/)">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <span>Search</span>
-          <kbd>⌘/</kbd>
+        <button id="btnSearch" class="topbar__search" type="button" aria-label="Search tracks (⌘/)" title="Search tracks (Command+/)">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.75" cy="10.75" r="7.25"/><path d="m16.2 16.2 4.3 4.3"/></svg>
         </button>
         <button id="btnLyricsOverlay" class="topbar__lyrics" type="button" aria-label="Toggle live lyrics overlay (⇧L)" aria-pressed="false" title="Live lyrics overlay (Shift+L)">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-          <span>Lyrics</span>
-          <kbd>⇧L</kbd>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5.5L20 3v12.5"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="15.5" r="3"/></svg>
         </button>
         <a id="btnSpotifyFollow" class="topbar__spotify" href="${SPOTIFY_ARTIST_URL}" target="_blank" rel="noopener noreferrer" aria-label="Follow bZ on Spotify" title="Follow on Spotify">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.59 14.41a.7.7 0 0 1-.96.23c-2.63-1.61-5.94-1.97-9.84-1.08a.7.7 0 0 1-.31-1.36c4.27-.97 7.94-.56 10.88 1.25.33.2.43.65.23.96zm1.23-2.74a.87.87 0 0 1-1.2.29c-3.01-1.85-7.6-2.39-11.16-1.31a.87.87 0 0 1-.51-1.66c4.07-1.24 9.13-.64 12.59 1.48.41.25.54.79.28 1.2zm.1-2.86c-3.61-2.14-9.57-2.34-13.02-1.29a1.05 1.05 0 1 1-.61-2.01c3.96-1.2 10.55-.97 14.7 1.49a1.05 1.05 0 1 1-1.07 1.81z"/></svg>
-          <span>Follow</span>
-          <span class="topbar__spotify-count" id="spotifyFollowerCount" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.59 14.41a.7.7 0 0 1-.96.23c-2.63-1.61-5.94-1.97-9.84-1.08a.7.7 0 0 1-.31-1.36c4.27-.97 7.94-.56 10.88 1.25.33.2.43.65.23.96zm1.23-2.74a.87.87 0 0 1-1.2.29c-3.01-1.85-7.6-2.39-11.16-1.31a.87.87 0 0 1-.51-1.66c4.07-1.24 9.13-.64 12.59 1.48.41.25.54.79.28 1.2zm.1-2.86c-3.61-2.14-9.57-2.34-13.02-1.29a1.05 1.05 0 1 1-.61-2.01c3.96-1.2 10.55-.97 14.7 1.49a1.05 1.05 0 1 1-1.07 1.81z"/></svg>
         </a>
         <div class="topbar__menu" data-topbar-menu>
           <button id="btnPagesMenu" class="topbar__menu-trigger" type="button"
-                  aria-haspopup="menu" aria-expanded="false" aria-controls="topbarPagesMenu">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                  aria-haspopup="dialog" aria-expanded="false" aria-controls="topbarPagesMenu" aria-label="Browse every page" title="Browse every page">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
             <span>Browse</span>
-            <svg class="topbar__menu-caret" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
           </button>
-          <div id="topbarPagesMenu" class="topbar__menu-list topbar__mega" role="menu" aria-label="Browse bz.rocks" hidden>
+          <div id="topbarPagesMenu" class="topbar__menu-list topbar__mega" role="dialog" aria-modal="false" aria-label="Browse bz.rocks" hidden>
             <div class="topbar__mega-head">
               <span>Browse the world of bZ</span>
               <strong>Music, meaning, process, and every way in.</strong>
+              <button id="btnMegaClose" class="topbar__mega-close" type="button" aria-label="Close Browse menu">×</button>
             </div>
-            <section class="topbar__mega-group" aria-labelledby="megaExplore"><h2 id="megaExplore">Explore</h2>
+            <section class="topbar__mega-group topbar__mega-explore" aria-labelledby="megaExplore"><h2 id="megaExplore">Listen &amp; explore</h2>
             <div class="topbar__mega-links">
-            <a href="/"><strong>Home</strong><span>The music-first experience</span></a>
-            <a href="/about" data-content-page="about" role="menuitem">
-              <strong>About</strong>
-              <span>Bio · theology · process · support · connect</span>
-            </a>
-            <a href="/credits" data-content-page="credits" role="menuitem">
+            <a href="/" role="menuitem" data-mega-image="/art/screenshot-wide.png" data-mega-kicker="Start here" data-mega-title="The music-first experience"><strong>Home</strong><span>Enter the player</span></a>
+            <a href="/credits" data-content-page="credits" role="menuitem" data-mega-image="/art/cover-panda-desiiignare-v2.jpg" data-mega-kicker="Track library" data-mega-title="Every song, credit, BPM, key, and production source">
               <strong>Tracks</strong>
               <span>Per-track Suno DNA + BPM/key sources</span>
             </a>
-            <a href="/press" data-content-page="press" role="menuitem">
-              <strong>Press</strong>
-              <span>Bio · covers · brand voice · booking</span>
-            </a>
-            <a href="/merch" data-content-page="merch" role="menuitem">
-              <strong>Merch</strong>
-              <span>FREE SATAN apparel suite</span>
-            </a>
-            <a href="/world" data-content-page="world" role="menuitem">
-              <strong>The World of bZ</strong>
-              <span>The lore — chapters + recurring motifs</span>
-            </a>
-            <a href="/word" data-content-page="word" role="menuitem">
-              <strong>Today's Word</strong>
-              <span>A daily line of wisdom from the catalog</span>
-            </a>
-            <a href="/links" data-content-page="links" role="menuitem">
+            <a href="/links" data-content-page="links" role="menuitem" data-mega-image="/art/cover-signals.jpg" data-mega-kicker="Listen everywhere" data-mega-title="Every album and every streaming platform in one place">
               <strong>Listen Everywhere</strong>
               <span>Every album · every platform · one page</span>
             </a>
-            <a href="/downloads" data-content-page="downloads" role="menuitem">
+            <a href="/downloads" data-content-page="downloads" role="menuitem" data-mega-image="/art/cover-little-lanterns.jpg" data-mega-kicker="Your library" data-mega-title="Take the music offline and manage saved tracks">
               <strong>Your Downloads</strong>
               <span>Offline library — manage saved tracks</span>
             </a>
             </div></section>
-            <section class="topbar__mega-group" aria-labelledby="megaStory"><h2 id="megaStory">Story &amp; impact</h2><div class="topbar__mega-links">
-            <a id="lnkAppeal" href="/ashton/" role="menuitem">
+            <section class="topbar__mega-group topbar__mega-story" aria-labelledby="megaStory"><h2 id="megaStory">Story &amp; impact</h2><div class="topbar__mega-links">
+            <a href="/about" data-content-page="about" role="menuitem" data-mega-image="/art/brian-zalewski.png" data-mega-kicker="Artist &amp; mission" data-mega-title="The human, theology, process, and purpose behind bZ"><strong>About</strong><span>Bio · theology · process · support</span></a>
+            <a href="/world" data-content-page="world" role="menuitem" data-mega-image="/art/cover-galactic-gospel.jpg" data-mega-kicker="The world of bZ" data-mega-title="Lore, chapters, and recurring ideas across the catalog"><strong>World</strong><span>Lore · chapters · recurring motifs</span></a>
+            <a href="/press" data-content-page="press" role="menuitem" data-mega-image="/art/og-card.jpg" data-mega-kicker="Press room" data-mega-title="Artwork, story, brand voice, booking, and media resources"><strong>Press</strong><span>Media kit · booking · brand assets</span></a>
+            <a href="/merch" data-content-page="merch" role="menuitem" data-mega-image="/art/middle-finger.jpg" data-mega-kicker="Wear the signal" data-mega-title="The FREE SATAN apparel collection"><strong>Merch</strong><span>FREE SATAN apparel suite</span></a>
+            <a href="/word" data-content-page="word" role="menuitem" data-mega-image="/art/light-in-bathroom.jpg" data-mega-kicker="Today's word" data-mega-title="A daily reflection drawn from the catalog"><strong>Today's Word</strong><span>Daily wisdom from the catalog</span></a>
+            <a id="lnkAppeal" href="/ashton/" role="menuitem" data-mega-image="/art/unnamed.jpg" data-mega-kicker="Open letter" data-mega-title="The appeal to Ashton Kutcher and Mila Kunis">
               <strong>Appeal</strong>
               <span>Open letter to Ashton + Mila</span>
             </a>
-            <a href="https://mission.megabyte.space" target="_blank" rel="noopener noreferrer" role="menuitem">
-              <strong>Mission ↗</strong>
+            <a href="https://mission.megabyte.space" target="_blank" rel="noopener noreferrer" role="menuitem" data-mega-image="/art/megabyte-share.jpg" data-mega-kicker="Beyond the music" data-mega-title="The wider Megabyte mission and what comes next">
+              <strong>Mission</strong>
               <span>What bZ is building + why</span>
             </a>
             </div></section>
-            <section class="topbar__mega-group topbar__mega-journal" aria-labelledby="megaJournal"><h2 id="megaJournal">Latest from the journal</h2>
-              <a class="topbar__mega-feature" href="/blog/reckless-grace-humanitarianism" data-content-page="blog/reckless-grace-humanitarianism" role="menuitem">
-                <img src="/art/cover-reckless-grace.jpg" alt="Reckless Grace album artwork glowing red in deep shadow" loading="lazy" decoding="async" />
-                <span><small>Impact</small><strong>Reckless Grace: Mercy Without Borders</strong><em>Why nobody belongs beneath us.</em></span>
-              </a>
-              <a class="topbar__mega-feature" href="/blog/songs-built-in-conversation" data-content-page="blog/songs-built-in-conversation" role="menuitem">
-                <img src="/art/cover-signals.jpg" alt="Signals artwork resembling a luminous studio transmission" loading="lazy" decoding="async" />
-                <span><small>Inside the studio</small><strong>Songs Built in Conversation</strong><em>Our ChatGPT + Suno process.</em></span>
-              </a>
-              <a class="topbar__mega-all" href="/blog" data-content-page="blog" role="menuitem">View all articles →</a>
+            <section class="topbar__mega-group topbar__mega-journal" aria-labelledby="megaJournal"><h2 id="megaJournal">Journal</h2><div class="topbar__mega-links">
+              <a href="/blog" data-content-page="blog" role="menuitem" data-mega-image="/art/cover-reckless-grace.jpg" data-mega-kicker="Journal" data-mega-title="Ideas, impact, and process behind the music"><strong>All stories</strong><span>Open the journal</span></a>
+              <a href="/blog/reckless-grace-humanitarianism" data-content-page="blog/reckless-grace-humanitarianism" role="menuitem" data-mega-image="/art/cover-reckless-grace.jpg" data-mega-kicker="Impact · 7 min" data-mega-title="Reckless Grace: Mercy Without Borders"><strong>Mercy Without Borders</strong><span>Why nobody belongs beneath us</span></a>
+              <a href="/blog/songs-built-in-conversation" data-content-page="blog/songs-built-in-conversation" role="menuitem" data-mega-image="/art/cover-signals.jpg" data-mega-kicker="Studio · 8 min" data-mega-title="Songs Built in Conversation"><strong>Inside the process</strong><span>ChatGPT, Suno, and human taste</span></a>
+              <a href="/blog/press-release-wake-up-alice" data-content-page="blog/press-release-wake-up-alice" role="menuitem" data-mega-image="/art/cover-wake-up-alice.jpg" data-mega-kicker="Press · For Immediate Release" data-mega-title="bZ releases Wake Up, Alice"><strong>Press release</strong><span>Wake Up, Alice — for immediate release</span></a>
+            </div>
             </section>
-            <a class="topbar__mega-album" href="/reckless-grace" role="menuitem">
-              <img src="/art/cover-reckless-grace.jpg" alt="Reckless Grace album cover" loading="lazy" decoding="async" />
-              <span><small>Featured album</small><strong>Reckless Grace</strong><em>Listen with context →</em></span>
-            </a>
+            <figure class="topbar__mega-preview" aria-live="polite">
+              <img id="megaPreviewImage" src="/art/screenshot-wide.png" alt="bZ music player and visual universe" decoding="async" />
+              <figcaption><small id="megaPreviewKicker">Start here</small><strong id="megaPreviewTitle">The music-first experience</strong><span>Preview the destination</span></figcaption>
+            </figure>
+            <nav class="topbar__mega-utility" aria-label="Site information">
+              <span>More</span>
+              <a href="/stats" role="menuitem" data-mega-image="/art/alien-hallucination.jpg" data-mega-kicker="Live data" data-mega-title="Listening stats and the catalog by the numbers">Stats</a>
+              <a href="/privacy" data-content-page="privacy" role="menuitem" data-mega-image="/art/bz-app-icon.png" data-mega-kicker="Your data" data-mega-title="The plain-language bZ privacy policy">Privacy</a>
+              <a href="/terms" data-content-page="terms" role="menuitem" data-mega-image="/art/bz-app-icon.png" data-mega-kicker="The terms" data-mega-title="Clear terms for using bz.rocks">Terms</a>
+              <a href="/feed.xml" role="menuitem" target="_blank" rel="alternate noopener" data-mega-image="/art/cover-signals.jpg" data-mega-kicker="Stay connected" data-mega-title="Follow new releases and journal stories by RSS">RSS</a>
+            </nav>
           </div>
         </div>
       </nav>
@@ -1601,9 +1561,8 @@ function setupShell(root: HTMLElement) {
          Music keeps playing across page-to-page navigation. -->
     <dialog class="contentpage" id="contentpage" aria-labelledby="contentpageTitle">
       <button class="contentpage__close" id="contentpageClose" type="button" aria-label="Close">✕</button>
-      <!-- The page-switcher nav lives in the TOPBAR (#topbarStoryNav) while
-           a content page is open, so the dialog body has no in-dialog nav.
-           The dialog itself is the scroll container — scrollbar sits at the
+      <!-- Page discovery stays in the persistent Browse mega menu. The
+           dialog itself is the scroll container — scrollbar sits at the
            far right of the viewport. Title + body live inside a single
            centered 720px column so they scroll together like a real page. -->
       <!-- Reading-progress hairline pinned to the top edge of the dialog.
@@ -2355,6 +2314,11 @@ function setupShell(root: HTMLElement) {
       </div>
     </dialog>
   `;
+  // Hoist the overlay out of the blurred topbar. Backdrop-filter establishes a
+  // fixed-position containing block; keeping the sheet inside it clipped and
+  // offset the mobile viewport. The trigger remains in the one global navbar.
+  const browseOverlay = root.querySelector<HTMLElement>('#topbarPagesMenu');
+  if (browseOverlay) document.body.appendChild(browseOverlay);
 }
 
 function mandalaSVG(): string {
@@ -5467,7 +5431,6 @@ function openContentPage(slug: string, { pushHistory = true }: { pushHistory?: b
   const sub = $('#contentpageSub');
   const body = $('#contentpageBody');
   const shareBtn = $('#contentpageShare') as HTMLButtonElement | null;
-  const nav = $('#contentpageNav');
   if (eyebrow) eyebrow.textContent = page.eyebrow;
   if (title) title.textContent = page.title;
   if (sub) sub.textContent = page.description;
@@ -5497,6 +5460,8 @@ function openContentPage(slug: string, { pushHistory = true }: { pushHistory?: b
       });
     }
     if (scrollOuter) scrollOuter.scrollTop = 0;
+    const progress = $('#contentpageProgress');
+    if (progress) progress.style.transform = 'scaleX(0)';
     renderContentPageTOC();
     setupContentPageScrollIn();
     // Lazy-load the merch cart/checkout module only when the merch page opens —
@@ -5528,15 +5493,6 @@ function openContentPage(slug: string, { pushHistory = true }: { pushHistory?: b
       doSwap();
       requestAnimationFrame(() => scrollInner.classList.remove('is-swapping'));
     }, 230);
-  }
-  // Build the sub-nav once per page open — active chip highlights current.
-  // Audio engine stays alive across these navigations since the parent
-  // dialog never closes; we just swap the inner content.
-  if (nav) {
-    nav.innerHTML = CONTENT_PAGES.map(
-      p =>
-        `<a href="/${p.slug}" data-content-page="${p.slug}"${p.slug === slug ? ' aria-current="page"' : ''}>${p.title.replace(/^bz\s+/i, '').replace(/\s—.*$/, '')}</a>`
-    ).join('');
   }
   // Use show() (non-modal) instead of showModal() so the dialog stays in
   // the normal stacking context. showModal() puts it in the top layer
@@ -5595,9 +5551,6 @@ function openContentPage(slug: string, { pushHistory = true }: { pushHistory?: b
     contentPageReturnUrl = location.pathname + location.search + location.hash;
     history.pushState({ contentpage: slug, returnUrl: contentPageReturnUrl }, '', `/${slug}`);
   }
-  // Notify the topbar story-mode wiring so the chip rail engages + the
-  // active chip updates as the user clicks between pages.
-  document.dispatchEvent(new CustomEvent('panda-contentpage-open', { detail: { slug } }));
 }
 
 function closeContentPage({ popHistory = true }: { popHistory?: boolean } = {}) {
@@ -5605,7 +5558,6 @@ function closeContentPage({ popHistory = true }: { popHistory?: boolean } = {}) 
   if (dialog?.open) dialog.close();
   document.documentElement.classList.remove('is-contentpage-open');
   currentContentPageSlug = null;
-  document.dispatchEvent(new CustomEvent('panda-contentpage-close'));
   // Restore default meta (og:image was sticking to last opened page after
   // close — bug fix). If a track is playing, prefer its meta; else fall
   // back to the homepage defaults.
@@ -5741,10 +5693,6 @@ function setupContentPageProgress() {
     },
     { passive: true }
   );
-  // Reset on every open
-  document.addEventListener('panda-contentpage-open', () => {
-    bar.style.transform = 'scaleX(0)';
-  });
 }
 
 // ── Content page: share button (Web Share API + clipboard fallback) ─
@@ -5879,56 +5827,6 @@ async function loadSpotifyArtistStats() {
   } catch {
     /* swallow — non-critical */
   }
-}
-
-// ── Topbar story chip rail: prefetch + arrow-key nav ────────────────
-function setupStoryChipEnhancements() {
-  const rail = $('#topbarStoryNavChips');
-  if (!rail) return;
-  // Prefetch the page render result on hover. Since each page render is a
-  // pure function of the registry (no network), the win is JS warming: the
-  // browser has the bundle in memory, GC is quiet, click feels instant.
-  const prefetched = new Set<string>();
-  rail.addEventListener('pointerover', e => {
-    const a = (e.target as Element | null)?.closest?.('a[data-content-page]') as HTMLAnchorElement | null;
-    if (!a) return;
-    const slug = a.dataset.contentPage;
-    if (!slug || prefetched.has(slug)) return;
-    prefetched.add(slug);
-    const page = CONTENT_PAGE_BY_SLUG.get(slug);
-    if (!page) return;
-    // Pre-call render() to JIT-warm the template strings + cache any
-    // figure() URLs into the browser image cache by creating offscreen
-    // <link rel="prefetch as=image"> for each <img src>.
-    const html = page.render();
-    const matches = html.matchAll(/<img[^>]+src="([^"]+)"/g);
-    for (const m of matches) {
-      const link = document.createElement('link');
-      link.rel = 'prefetch';
-      link.as = 'image';
-      link.href = m[1];
-      document.head.appendChild(link);
-      // Don't accumulate — drop after the browser fires the prefetch
-      setTimeout(() => link.remove(), 2000);
-    }
-  });
-  // Arrow-key navigation between chips. Tab moves OUT of the rail; ←/→
-  // move focus between chips; Enter activates (default link behavior).
-  rail.addEventListener('keydown', e => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
-    const chips = Array.from(rail.querySelectorAll<HTMLAnchorElement>('a[data-content-page]'));
-    if (!chips.length) return;
-    const current = document.activeElement as HTMLElement | null;
-    let idx = chips.findIndex(c => c === current);
-    if (idx < 0) idx = chips.findIndex(c => c.hasAttribute('aria-current'));
-    if (idx < 0) idx = 0;
-    if (e.key === 'ArrowLeft') idx = (idx - 1 + chips.length) % chips.length;
-    else if (e.key === 'ArrowRight') idx = (idx + 1) % chips.length;
-    else if (e.key === 'Home') idx = 0;
-    else if (e.key === 'End') idx = chips.length - 1;
-    e.preventDefault();
-    chips[idx].focus();
-  });
 }
 
 /**
@@ -6922,7 +6820,6 @@ function bindUi() {
   $('#contentpageClose')?.addEventListener('click', () => closeContentPage());
   setupContentPageProgress();
   setupContentPageShare();
-  setupStoryChipEnhancements();
   void loadSpotifyArtistStats();
   setupReleaseBanner();
   $('#contentpage')?.addEventListener('click', e => {
@@ -6945,10 +6842,9 @@ function bindUi() {
     const list = $('#topbarPagesMenu') as HTMLElement | null;
     if (list) list.hidden = true;
     $('#btnPagesMenu')?.setAttribute('aria-expanded', 'false');
+    document.documentElement.classList.remove('is-mega-open');
   });
-  // Boot-time route detection deferred — see end of setupShell (the
-  // story-mode wiring needs to be registered FIRST so the
-  // panda-contentpage-open event has a listener when boot fires it).
+  // Boot-time route detection is deferred until the shell is fully wired.
   window.addEventListener('message', e => {
     if (e.origin !== location.origin) return;
     if ((e.data as { type?: string } | null)?.type === 'panda-appeal-close') closeAppeal();
@@ -6957,166 +6853,90 @@ function bindUi() {
   // Live lyrics overlay
   $('#btnLyricsOverlay')?.addEventListener('click', () => setKaraokeOverlay(!karaokeOverlayOn));
 
-  // Browse opens the canonical mega menu. Content pages keep their existing
-  // focused story rail once opened so playback and page-to-page navigation persist.
-  // (Search / Lyrics / Story / menu) is hidden and replaced inline by a
-  // chip rail of all content-page links. Click a chip to open that page;
-  // click the ✕ at the right of the rail to exit story mode and restore
-  // the normal nav. Music keeps playing through the whole flow.
+  // Browse is the only page-navigation surface. The global navbar never
+  // transforms when a content page opens, so Search, Lyrics, Follow, and
+  // Browse remain stable while music continues playing.
   const pagesMenuTrigger = $('#btnPagesMenu') as HTMLButtonElement | null;
   const pagesMenuList = $('#topbarPagesMenu') as HTMLElement | null;
-  const storyNav = $('#topbarStoryNav') as HTMLElement | null;
-  const storyNavChips = $('#topbarStoryNavChips') as HTMLElement | null;
-  // Populate the story-mode chip rail from CONTENT_PAGES so the link set
-  // stays in sync with the page registry. Each chip carries the same
-  // data-content-page hook the existing click delegate already handles.
-  // Privacy + Terms are legal/footer pages, not story chapters — keep them
-  // in the footer only, out of the Story nav.
-  const STORY_NAV_EXCLUDE = new Set(['privacy', 'terms']);
-  const storyNavPages = CONTENT_PAGES.filter(p => !STORY_NAV_EXCLUDE.has(p.slug));
-  if (storyNavChips) {
-    storyNavChips.innerHTML = storyNavPages
-      .map(p => {
-        const label = p.title.replace(/^bz\s+/i, '').replace(/\s—.*$/, '');
-        return `<a href="/${p.slug}" data-content-page="${p.slug}" class="topbar__story-chip">${escapeHtml(label)}</a>`;
-      })
-      .join('');
-  }
-  // Mobile dropdown — same link set, vertical bottom sheet. Click the
-  // trigger to open; click a link to navigate (delegate handles it);
-  // click outside or Esc to close.
-  const storySheet = $('#topbarStoryNavSheet') as HTMLElement | null;
-  const storyMobileTrigger = $('#btnStoryNavMobile') as HTMLButtonElement | null;
-  const storyMobileLabel = $('#topbarStoryNavMobileLabel');
-  if (storySheet) {
-    storySheet.innerHTML = storyNavPages
-      .map(p => {
-        const label = p.title.replace(/^bz\s+/i, '').replace(/\s—.*$/, '');
-        const sub = p.eyebrow;
-        return `<a href="/${p.slug}" data-content-page="${p.slug}" class="topbar__story-sheet-item" role="menuitem">
-        <strong>${escapeHtml(label)}</strong>
-        <span>${escapeHtml(sub)}</span>
-      </a>`;
-      })
-      .join('');
-  }
-  function setMobileSheetOpen(on: boolean) {
-    if (storySheet) storySheet.hidden = !on;
-    storyMobileTrigger?.setAttribute('aria-expanded', on ? 'true' : 'false');
-    document.documentElement.classList.toggle('is-story-sheet-open', on);
-  }
-  storyMobileTrigger?.addEventListener('click', e => {
-    e.stopPropagation();
-    const next = storySheet?.hidden ?? true;
-    setMobileSheetOpen(next);
-  });
-  document.addEventListener('click', e => {
-    if (!storySheet || storySheet.hidden) return;
-    const t = e.target as Element | null;
-    if (t?.closest('#topbarStoryNavSheet') || t?.closest('#btnStoryNavMobile')) return;
-    setMobileSheetOpen(false);
-  });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && storySheet && !storySheet.hidden) setMobileSheetOpen(false);
-  });
-  // Sync mobile trigger label to the open page
-  document.addEventListener('panda-contentpage-open', e => {
-    const slug = (e as CustomEvent<{ slug: string }>).detail?.slug;
-    const page = slug ? CONTENT_PAGE_BY_SLUG.get(slug) : null;
-    if (page && storyMobileLabel) {
-      storyMobileLabel.textContent = page.title.replace(/^bz\s+/i, '').replace(/\s—.*$/, '');
-    }
-    setMobileSheetOpen(false);
-    // Highlight the active row in the sheet
-    storySheet?.querySelectorAll<HTMLAnchorElement>('[data-content-page]').forEach(a => {
-      const active = a.dataset.contentPage === slug;
-      a.toggleAttribute('aria-current', active);
-      if (active) a.setAttribute('aria-current', 'page');
+  function syncMegaCurrentRoute() {
+    if (!pagesMenuList) return;
+    const here = location.pathname.replace(/\/+$/, '') || '/';
+    pagesMenuList.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(link => {
+      let current = false;
+      try {
+        const url = new URL(link.href, location.href);
+        current = url.origin === location.origin && (url.pathname.replace(/\/+$/, '') || '/') === here;
+      } catch {
+        current = false;
+      }
+      link.toggleAttribute('aria-current', current);
+      if (current) link.setAttribute('aria-current', 'page');
     });
-  });
-  let storyCloseTimer: ReturnType<typeof setTimeout> | null = null;
-  function setStoryMode(on: boolean) {
+  }
+  function setMegaPreview(link: HTMLAnchorElement) {
+    if (!pagesMenuList) return;
+    const image = pagesMenuList.querySelector<HTMLImageElement>('#megaPreviewImage');
+    const kicker = pagesMenuList.querySelector<HTMLElement>('#megaPreviewKicker');
+    const title = pagesMenuList.querySelector<HTMLElement>('#megaPreviewTitle');
+    const nextImage = link.dataset.megaImage;
+    if (!image || !kicker || !title || !nextImage) return;
+    if (image.getAttribute('src') !== nextImage) {
+      image.classList.add('is-changing');
+      image.src = nextImage;
+      requestAnimationFrame(() => requestAnimationFrame(() => image.classList.remove('is-changing')));
+    }
+    image.alt = `${link.dataset.megaTitle || link.textContent?.trim() || 'Page'} featured image`;
+    kicker.textContent = link.dataset.megaKicker || 'Explore';
+    title.textContent = link.dataset.megaTitle || link.textContent?.trim() || 'Explore bz.rocks';
+    pagesMenuList.querySelectorAll<HTMLAnchorElement>('a[data-mega-image]').forEach(candidate => {
+      candidate.toggleAttribute('data-preview-active', candidate === link);
+    });
+  }
+  function syncMegaPreview() {
+    if (!pagesMenuList) return;
+    const current = pagesMenuList.querySelector<HTMLAnchorElement>('a[data-mega-image][aria-current="page"]');
+    const first = pagesMenuList.querySelector<HTMLAnchorElement>('a[data-mega-image]');
+    if (current || first) setMegaPreview(current || first!);
+  }
+  function setMegaMenuOpen(on: boolean, restoreFocus = false) {
+    if (pagesMenuList) pagesMenuList.hidden = !on;
     pagesMenuTrigger?.setAttribute('aria-expanded', on ? 'true' : 'false');
-    if (pagesMenuList) pagesMenuList.hidden = true; // never use the old dropdown again
-    if (storyCloseTimer) {
-      clearTimeout(storyCloseTimer);
-      storyCloseTimer = null;
-    }
+    document.documentElement.classList.toggle('is-mega-open', on);
     if (on) {
-      document.documentElement.classList.remove('is-story-closing');
-      document.documentElement.classList.add('is-story-mode');
-      if (storyNav) storyNav.hidden = false;
-      return;
+      syncMegaCurrentRoute();
+      syncMegaPreview();
+      pagesMenuList?.scrollTo({ top: 0 });
     }
-    // Closing: play the reverse cascade-out, THEN hide. Reduced-motion users
-    // (or environments without the API) skip straight to hidden.
-    const reduced =
-      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || !storyNav || storyNav.hidden) {
-      document.documentElement.classList.remove('is-story-mode', 'is-story-closing');
-      if (storyNav) storyNav.hidden = true;
-      return;
-    }
-    document.documentElement.classList.add('is-story-closing');
-    storyCloseTimer = setTimeout(() => {
-      document.documentElement.classList.remove('is-story-mode', 'is-story-closing');
-      if (storyNav) storyNav.hidden = true;
-      storyCloseTimer = null;
-    }, 260);
+    if (!on && restoreFocus) pagesMenuTrigger?.focus();
   }
   pagesMenuTrigger?.addEventListener('click', e => {
     e.stopPropagation();
     const open = pagesMenuList?.hidden ?? true;
-    if (pagesMenuList) pagesMenuList.hidden = !open;
-    pagesMenuTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    setMegaMenuOpen(open);
+  });
+  pagesMenuList?.addEventListener('pointerover', e => {
+    const link = (e.target as Element | null)?.closest<HTMLAnchorElement>('a[data-mega-image]');
+    if (link) setMegaPreview(link);
+  });
+  pagesMenuList?.addEventListener('focusin', e => {
+    const link = (e.target as Element | null)?.closest<HTMLAnchorElement>('a[data-mega-image]');
+    if (link) setMegaPreview(link);
+  });
+  $('#btnMegaClose')?.addEventListener('click', () => {
+    setMegaMenuOpen(false, true);
   });
   document.addEventListener('click', e => {
     if (!pagesMenuList || pagesMenuList.hidden) return;
     const target = e.target as Element | null;
-    if (target?.closest('[data-topbar-menu]')) return;
-    pagesMenuList.hidden = true;
-    pagesMenuTrigger?.setAttribute('aria-expanded', 'false');
+    if (target?.closest('[data-topbar-menu]') || pagesMenuList.contains(target)) return;
+    setMegaMenuOpen(false);
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && pagesMenuList && !pagesMenuList.hidden) {
-      pagesMenuList.hidden = true;
-      pagesMenuTrigger?.setAttribute('aria-expanded', 'false');
-      pagesMenuTrigger?.focus();
+      setMegaMenuOpen(false, true);
     }
   });
-  $('#btnStoryNavClose')?.addEventListener('click', () => {
-    setStoryMode(false);
-    closeContentPage();
-  });
-  // Home pill — same behavior as ✕ but explicit/labeled. Intercept the
-  // navigation so we don't full-page-reload (preserves audio engine).
-  $('#btnStoryHome')?.addEventListener('click', e => {
-    e.preventDefault();
-    setStoryMode(false);
-    closeContentPage();
-  });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && document.documentElement.classList.contains('is-story-mode')) {
-      setStoryMode(false);
-    }
-  });
-  // When a content page opens via any path (URL boot, story chip, deep
-  // link), make sure story mode is engaged so the chip rail is visible.
-  // When the page closes (Esc / close button / popstate), drop story mode.
-  document.addEventListener('panda-contentpage-open', () => setStoryMode(true));
-  document.addEventListener('panda-contentpage-close', () => setStoryMode(false));
-  // Sync active chip on every page open
-  document.addEventListener('panda-contentpage-open', e => {
-    const slug = (e as CustomEvent<{ slug: string }>).detail?.slug;
-    if (!storyNavChips || !slug) return;
-    storyNavChips.querySelectorAll<HTMLAnchorElement>('[data-content-page]').forEach(a => {
-      const isActive = a.dataset.contentPage === slug;
-      a.toggleAttribute('aria-current', isActive);
-      if (isActive) a.setAttribute('aria-current', 'page');
-    });
-  });
-  // Boot-time route detection — runs AFTER the story-mode listeners are
-  // attached so a direct hit to /about engages the chip rail immediately.
+  // Boot-time content-page route detection.
   const bootSlug = location.pathname.replace(/^\//, '').replace(/\/$/, '');
   // Retired content pages (process / theology / support / contact|connect) were
   // merged into /about. The worker 301s a hard hit, but a stale-cached SPA shell

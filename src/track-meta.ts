@@ -561,6 +561,31 @@ export function albumSeo(album: Album): RouteSeo {
 // Without this, every content route served the homepage <title> to crawlers.
 const CONTENT_PAGES_SEO: Array<{ slug: string; title: string; description: string; og: string }> = [
   {
+    slug: 'blog',
+    title: 'bZ Journal — ideas behind the music',
+    description: 'Essays about the purpose, humanitarian impact, production craft, and technology behind bZ music.',
+    og: '/art/cover-reckless-grace.jpg'
+  },
+  {
+    slug: 'blog/reckless-grace-humanitarianism',
+    title: 'Reckless Grace: Mercy Without Borders',
+    description: 'How Reckless Grace turns humanitarian conviction into music and asks compassion to cross every border.',
+    og: '/art/cover-reckless-grace.jpg'
+  },
+  {
+    slug: 'blog/songs-built-in-conversation',
+    title: 'Songs Built in Conversation — bZ production process',
+    description: 'How bZ uses ChatGPT for lyrical development and Suno style direction while keeping human taste in command.',
+    og: '/art/cover-signals.jpg'
+  },
+  {
+    slug: 'blog/press-release-wake-up-alice',
+    title: 'Press Release — bZ releases Wake Up, Alice',
+    description:
+      'FOR IMMEDIATE RELEASE: Newark artist bZ releases Wake Up, Alice, a wonderland-noir gospel concept album, extending a multi-album hustle-gospel catalog. Hard but holy.',
+    og: '/art/cover-wake-up-alice.jpg'
+  },
+  {
     slug: 'about',
     title: 'About bZ — Newark hustle-gospel artist, theology, process',
     description:

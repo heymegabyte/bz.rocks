@@ -35,7 +35,7 @@ const SPECIAL_ROUTES = new Set([
 
 /** A path with a file extension is treated as a static asset under public/. */
 const ASSET_EXT =
-  /\.(png|jpe?g|webp|avif|gif|svg|ico|json|xml|txt|mp3|mp4|webmanifest|lrc|m3u8|pdf|woff2?)$/i;
+  /\.(css|js|mjs|map|png|jpe?g|webp|avif|gif|svg|ico|json|xml|txt|mp3|mp4|webmanifest|lrc|m3u8|pdf|woff2?)$/i;
 
 type Dead = { source: string; link: string; reason: string };
 const dead: Dead[] = [];
@@ -44,6 +44,7 @@ let checked = 0;
 function isValidPageRoute(clean: string): boolean {
   if (SPECIAL_ROUTES.has(clean)) return true;
   const seg = clean.split('/').filter(Boolean);
+  if (contentSlugs.has(seg.join('/'))) return true;
   if (seg.length === 1) return contentSlugs.has(seg[0]) || albumIds.has(seg[0]);
   if (seg.length === 2) {
     const [alb, trk] = seg;

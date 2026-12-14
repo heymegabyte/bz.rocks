@@ -164,6 +164,112 @@ const albumChip = (a: (typeof ALBUMS)[number]) =>
   </a>`;
 
 export const CONTENT_PAGES: ContentPage[] = [
+  {
+    slug: 'blog',
+    title: 'Journal',
+    eyebrow: 'ideas behind the music',
+    description: 'Essays about the purpose, craft, and technology behind bZ.',
+    ogImage: '/art/cover-reckless-grace.jpg',
+    jsonLdType: 'CollectionPage',
+    render: () => `
+      <article class="contentpage__article">
+        <p class="contentpage__lead">The songs are the center. The journal opens the control room: why they exist, what they are trying to change, and how they are made.</p>
+        <div class="journal-grid">
+          <a class="journal-card" href="/blog/reckless-grace-humanitarianism" data-content-page="blog/reckless-grace-humanitarianism">
+            <img src="/art/cover-reckless-grace.jpg" alt="Reckless Grace album artwork, glowing red against deep shadow" loading="eager" decoding="async" />
+            <span class="journal-card__copy"><small>Impact</small><strong>Reckless Grace: Mercy Without Borders</strong><span>Why the album puts dignity, injustice, and humanitarian action in the spotlight.</span></span>
+          </a>
+          <a class="journal-card" href="/blog/songs-built-in-conversation" data-content-page="blog/songs-built-in-conversation">
+            <img src="/art/cover-signals.jpg" alt="Signals album artwork suggesting a luminous transmission from a dark studio" loading="lazy" decoding="async" />
+            <span class="journal-card__copy"><small>Inside the studio</small><strong>Songs Built in Conversation</strong><span>Our ChatGPT-to-lyrics and Suno style-prompt process, including the details hidden in the records.</span></span>
+          </a>
+          <a class="journal-card" href="/blog/press-release-wake-up-alice" data-content-page="blog/press-release-wake-up-alice">
+            <img src="/art/cover-wake-up-alice.jpg" alt="Wake Up, Alice album artwork — a cracked looking-glass glowing blue in the dark" loading="lazy" decoding="async" />
+            <span class="journal-card__copy"><small>Press release</small><strong>Wake Up, Alice — For Immediate Release</strong><span>The wonderland-noir record for anyone the system called crazy, and the catalog it extends.</span></span>
+          </a>
+        </div>
+      </article>`
+  },
+  {
+    slug: 'blog/reckless-grace-humanitarianism',
+    title: 'Reckless Grace: Mercy Without Borders',
+    eyebrow: 'impact · 7 min read',
+    description: 'How Reckless Grace turns humanitarian conviction into music—and asks compassion to cross every border.',
+    ogImage: '/art/cover-reckless-grace.jpg',
+    jsonLdType: 'Article',
+    render: () => `
+      <article class="contentpage__article journal-article">
+        ${figure('/art/cover-reckless-grace.jpg', 'Reckless Grace album artwork glowing in red and black', 'Reckless Grace treats mercy as motion: outward, border-crossing, and impossible to ration.')}
+        <p class="contentpage__lead">This album began with a refusal: no human life belongs below the line. <em>Reckless Grace</em> was written to encourage humanitarianism by turning attention toward the injustices that distance and repetition can make easy to ignore.</p>
+        ${pullquote('Can compassion cross a border faster than the rivers flow?', 'Reckless Grace')}
+        ${divider('grace as a public act')}
+        <p>Grace can sound private—a feeling, a prayer, a second chance. The record keeps pushing it into public life. “Nobody Beneath Us” insists on equal dignity. “Same Moon, Different City” collapses imagined distance. “We Don’t Need Another Martyr” chooses living people over symbolic sacrifice. “Power Wash the Capitol” turns moral discomfort toward institutions and power.</p>
+        <p>The title track says it plainly: feed the hungry, free the frightened, hold the hurting, hear the hopeless. Those are not metaphors for personal growth. They are demands that empathy become material: food, shelter, safety, attention, policy, and presence.</p>
+        ${divider('the spotlight is not the destination')}
+        <p>Music cannot deliver aid by itself. It can, however, break the spell of abstraction. Statistics become neighbors; a border becomes a place where a person is waiting; injustice becomes something done to a body with a name. The goal is not guilt. The goal is sustained attention that survives the end of the song.</p>
+        ${highlight('A listening practice', 'Choose one line that unsettles you. Follow it toward one credible organization, one local need, or one person you can help. Let the record create a next action, however small.')}
+        ${divider('reckless does not mean careless')}
+        <p>The “reckless” in the title is not aid without judgment. It is generosity without the usual tests of deservingness. The album asks whether we can give before agreement, bless before familiarity, and reject the habit of keeping score. Effective humanitarian work still requires listening, local leadership, evidence, and accountability. What it must not require is indifference.</p>
+        ${divider('nobody outside, none forgotten')}
+        <p>The closing idea is deliberately expansive: no one outside; none forgotten. That is the album’s measure of success—not whether it made suffering look cinematic, but whether it made another person harder to disregard. If the record leaves anything behind, let it be this: compassion is not diminished when it crosses a border. It becomes what it was for.</p>
+        <p><a href="/reckless-grace">Listen to <em>Reckless Grace</em> →</a> &nbsp; <a href="/blog" data-content-page="blog">All journal stories →</a></p>
+      </article>`
+  },
+  {
+    slug: 'blog/songs-built-in-conversation',
+    title: 'Songs Built in Conversation',
+    eyebrow: 'inside the studio · 8 min read',
+    description: 'How bZ uses ChatGPT for lyrical development and Suno style direction while keeping human taste in command.',
+    ogImage: '/art/cover-signals.jpg',
+    jsonLdType: 'Article',
+    render: () => `
+      <article class="contentpage__article journal-article">
+        ${figure('/art/cover-signals.jpg', 'Signals album artwork resembling a luminous transmission in darkness', 'The production process is less “press a button” than an increasingly precise conversation about intention, performance, and sound.')}
+        <p class="contentpage__lead">Our songs often start as a conversation with ChatGPT: a human premise, a stubborn emotional target, and enough revision to turn an idea into lyrics that can survive a voice. Then the lyric becomes a production brief for Suno—not a genre label, but a compact piece of direction.</p>
+        ${divider('the human job is the point of view')}
+        <p>ChatGPT is useful at expansion: alternate images, rhyme families, structural possibilities, and the question we have not yet asked. The artist still chooses the wound, the joke, the theology, the line worth repeating, and the line that feels false. We do not outsource taste. We use conversation to expose more choices, then become ruthless about which choices belong.</p>
+        ${divider('write for a performance, not a page')}
+        <p>The first quiet secret is that lyrics have to leave room for breath, emphasis, and repetition. A dense paragraph may read beautifully and sing terribly. We shape sections around changing vocal pressure: intimate verses, a pre-chorus that shortens the distance, a chorus with open vowels and a phrase the listener can own, then a bridge that earns a new perspective.</p>
+        ${highlight('Secret #1 · Give every section a job', 'Verse reveals. Pre-chorus accelerates. Chorus resolves or declares. Bridge changes the meaning. If two sections do the same job, one of them is probably unnecessary.')}
+        ${divider('the Suno prompt is direction, not adjectives')}
+        <p>A strong style prompt names relationships over buzzwords: restrained minor-key verse into a major-lift gospel chorus; dry close vocal against enormous distant choir; half-time drums that release into double-time motion; warm piano under metallic sub-bass. Tempo, vocal character, arrangement arc, rhythmic feel, and mix perspective give the model something it can stage.</p>
+        ${highlight('Secret #2 · Describe the camera', 'Even in audio, distance matters. “Whisper in the listener’s ear,” “choir at the far end of a cathedral,” and “drums entering like a door kicked open” describe depth more usefully than “epic.”')}
+        ${divider('the clues hiding in the catalog')}
+        <p>Listen for recurring craft decisions: the title arriving before the full beat; a choir answering rather than merely doubling; one concrete noun anchoring each abstract idea; the final chorus changing a single word; low-end restraint before the emotional turn; ad-libs that become a second narrator. Those details are not accidents. They are the production vocabulary being refined from song to song.</p>
+        ${highlight('Secret #3 · Prompt the transition', 'Models often understand sections but flatten the journey between them. Specify the handoff: strip to breath and piano for two bars, reverse the choir into silence, then let the 808 arrive under the first word of the hook.')}
+        ${divider('iteration is authorship')}
+        <p>The most important work happens after the first plausible result. We compare versions, identify the ten seconds that contain the real song, rewrite toward that discovery, adjust the style direction, and try again. Sometimes the best generation has the wrong lyric delivery. Sometimes a flawed take reveals the right arrangement. Selection, revision, and refusal are creative acts.</p>
+        <p>The practical rule is simple: use AI to make the field of possibility larger, then make the human decisions sharper. The finished song should not sound like the prompt. It should sound like it always needed to exist.</p>
+        <p><a href="/credits" data-content-page="credits">Explore the track DNA →</a> &nbsp; <a href="/blog" data-content-page="blog">All journal stories →</a></p>
+      </article>`
+  },
+  {
+    slug: 'blog/press-release-wake-up-alice',
+    title: 'For Immediate Release: bZ — Wake Up, Alice',
+    eyebrow: 'press release · Newark, NJ',
+    description:
+      'bZ releases Wake Up, Alice — a wonderland-noir gospel record for anyone the system called crazy — extending a hustle-gospel catalog built one prompt at a time.',
+    ogImage: '/art/cover-wake-up-alice.jpg',
+    metaTitle: 'Press Release — bZ releases Wake Up, Alice',
+    metaDescription:
+      'FOR IMMEDIATE RELEASE: Newark artist bZ releases Wake Up, Alice, a wonderland-noir gospel concept album, extending a multi-album hustle-gospel catalog. Hard but holy.',
+    jsonLdType: 'Article',
+    render: () => `
+      <article class="contentpage__article journal-article">
+        ${figure('/art/cover-wake-up-alice.jpg', 'Wake Up, Alice album artwork — a cracked looking-glass glowing blue in the dark', 'Wake Up, Alice: cinematic awakenings that trade the conspiracy for the truth and walk back out the door.')}
+        <p><strong>FOR IMMEDIATE RELEASE</strong> &nbsp;·&nbsp; Newark, New Jersey</p>
+        <p class="contentpage__lead">bZ — the Newark, New Jersey hustle-gospel project of solo artist Brian Zalewski — releases <em>Wake Up, Alice</em>, a wonderland-noir concept album for anyone the system ever called crazy, now streaming at <a href="/wake-up-alice">bz.rocks</a>.</p>
+        ${pullquote('The mirror never knew your name. Come home.', 'Wake Up, Alice')}
+        ${divider('the record')}
+        <p><em>Wake Up, Alice</em> is a cinematic gospel-trap descent and return: Alice at the cracked mirror, the rabbit that was only ever a rabbit, the Grays at the last-call hub, and the control room behind your own eyes. Each track trades conspiracy for clarity and walks back out the door — paranoia answered not with another theory but with mercy. It is hard but holy: street-real honesty inside a Christian devotional frame.</p>
+        ${divider('the catalog')}
+        <p>The release extends a catalog that now spans <strong>${ALBUMS.length} albums and ${TRACKS.length} tracks</strong>, all written, produced, and distributed from a one-person operation with no label. The body of work runs from border-mercy gospel and soup-kitchen dignity anthems to cosmic-tunnel prophecies and wise-mind recovery hymns — a single sustained argument that nobody belongs beneath the line.</p>
+        ${highlight('How it is made', 'Lyrics are handwritten and refined in conversation, then staged with Suno; vocals are aligned with Whisper; and the site’s real-time visualizer and karaoke lyrics are engineered on the Web Audio API. Taste stays human; the tools make the field of possibility larger.')}
+        ${divider('about bZ')}
+        <p>bZ is Brian Zalewski, a Newark-based solo artist building hustle-gospel at the intersection of street-real honesty and Christian devotional tradition. The project ships music, artwork, a cinematic listening experience, and distribution from a single studio.</p>
+        <p><strong>Listen:</strong> <a href="/wake-up-alice">Wake Up, Alice →</a> &nbsp; <strong>Press kit:</strong> <a href="/press" data-content-page="press">bz.rocks/press →</a> &nbsp; <a href="/blog" data-content-page="blog">All journal stories →</a></p>
+      </article>`
+  },
   // ═══ WORLD OF BZ (the lore) ════════════════════════════════════════════
   // The connected universe behind the catalog. The "chapters" timeline is
   // DERIVED from the live ALBUMS array (sorted by release) so it auto-grows as
