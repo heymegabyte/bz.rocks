@@ -175,6 +175,10 @@ export const CONTENT_PAGES: ContentPage[] = [
       <article class="contentpage__article">
         <p class="contentpage__lead">The songs are the center. The journal opens the control room: why they exist, what they are trying to change, and how they are made.</p>
         <div class="journal-grid">
+          <a class="journal-card" href="/blog/a-million-overnight-release" data-content-page="blog/a-million-overnight-release">
+            <img src="/art/cover-million-overnight.jpg" alt="A Million Overnight album artwork — a lone pianist beneath a cosmos of cyan stars and a staircase of light" loading="eager" decoding="async" />
+            <span class="journal-card__copy"><small>New release</small><strong>A Million Overnight — Fourteen Anthems for the Overnight That Took Years</strong><span>The overnight-success gospel, told honest: wake-up house, strategy rap, and cinematic gospel-trap across fourteen songs.</span></span>
+          </a>
           <a class="journal-card" href="/blog/ambrosia-release" data-content-page="blog/ambrosia-release">
             <img src="/art/cover-ambrosia.jpg" alt="Ambrosia album artwork — warm gold nectar glowing in the dark" loading="eager" decoding="async" />
             <span class="journal-card__copy"><small>New release</small><strong>Ambrosia — Twelve Cravings for the Food of the Gods</strong><span>The newest drop: nectar-trap to gospel-trap, hunger answered with grace, closing on Langston Hughes.</span></span>
@@ -272,6 +276,29 @@ export const CONTENT_PAGES: ContentPage[] = [
         ${divider('about bZ')}
         <p>bZ is Brian Zalewski, a Newark-based solo artist building hustle-gospel at the intersection of street-real honesty and Christian devotional tradition. The project ships music, artwork, a cinematic listening experience, and distribution from a single studio.</p>
         <p><strong>Listen:</strong> <a href="/wake-up-alice">Wake Up, Alice →</a> &nbsp; <strong>Press kit:</strong> <a href="/press" data-content-page="press">bz.rocks/press →</a> &nbsp; <a href="/blog" data-content-page="blog">All journal stories →</a></p>
+      </article>`
+  },
+  {
+    slug: 'blog/a-million-overnight-release',
+    title: 'A Million Overnight — Fourteen Anthems for the Overnight That Took Years',
+    eyebrow: 'new release · 4 min read',
+    description:
+      'bZ releases A Million Overnight — fourteen songs on the overnight success that secretly took years. Wake-up house, strategy rap, and cinematic gospel-trap, from “Wake Up, Wake Up” to “I Am the Tide.”',
+    ogImage: '/art/cover-million-overnight.jpg',
+    metaTitle: 'New Release — bZ: A Million Overnight (14-track hustle-gospel album)',
+    metaDescription:
+      'bZ drops A Million Overnight: 14 tracks of wake-up house, strategy rap, and cinematic gospel-trap about ascent, strategy, temptation, and surrender — “little by little, the beginning happened later.” Streaming at bz.rocks.',
+    jsonLdType: 'Article',
+    render: () => `
+      <article class="contentpage__article journal-article">
+        ${figure('/art/cover-million-overnight.jpg', 'A Million Overnight album artwork — a lone pianist in the blue hour beneath a cosmos of cyan stars and a staircase of light', 'A Million Overnight: the staircase of light was always there — it just took years of quiet work to see it.')}
+        <p class="contentpage__lead">FOR IMMEDIATE RELEASE. Newark artist <strong>bZ</strong> releases <em>A Million Overnight</em> — fourteen anthems for the overnight that took years. It is the hustle-gospel told honest: the mirror the greats hand you when you ask for a million by morning, and the long, quiet staircase you climb instead.</p>
+        ${pullquote('A million overnight, a lifetime getting right.', 'A Million Overnight')}
+        <p>The record opens the way mornings do — <strong>“Wake Up, Wake Up”</strong> and <strong>“A Million Overnight”</strong> trade buoyant house for an intimate piano confession about ambition meeting a mirror. From there it plays the long game: <strong>“Checkmate”</strong> and <strong>“Demon Senate”</strong> turn strategy and spiritual warfare into cinematic gospel-trap, while <strong>“Point to Your Star”</strong> and <strong>“God Is Good”</strong> keep the compass pointed up.</p>
+        ${divider('The temptations between')}
+        <p>Grace here is never cheap. <strong>“Euphoria in Hell”</strong> and the Southern-gothic <strong>“Take the Fruit”</strong> sit in the pull of the easy thing; <strong>“Little by Little”</strong> answers with the discipline of the faithful-in-little. <strong>“The Beginning Happened Later”</strong> reframes every late start — the last will be first — before <strong>“Calm Mind, Open Heart,”</strong> <strong>“Bread Before a Broadcast,”</strong> and the transcendent closer <strong>“I Am the Tide”</strong> trade striving for surrender.</p>
+        ${pullquote('Do the work, drop the pride, let the good take flight.', 'A Million Overnight')}
+        <p>Like every bZ record, it was built one prompt at a time — hard but holy, zero drug talk, Christ-like hustle. <em>A Million Overnight</em> is streaming now at <a href="/million-overnight">bz.rocks/million-overnight</a>. Little by little, the beginning happened later.</p>
       </article>`
   },
   {

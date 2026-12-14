@@ -586,6 +586,13 @@ const CONTENT_PAGES_SEO: Array<{ slug: string; title: string; description: strin
     og: '/art/cover-wake-up-alice.jpg'
   },
   {
+    slug: 'blog/a-million-overnight-release',
+    title: 'New Release — bZ: A Million Overnight (14-track hustle-gospel album)',
+    description:
+      'bZ drops A Million Overnight: 14 tracks of wake-up house, strategy rap, and cinematic gospel-trap about ascent, strategy, temptation, and surrender — “little by little, the beginning happened later.” Streaming at bz.rocks.',
+    og: '/art/cover-million-overnight.jpg'
+  },
+  {
     slug: 'blog/ambrosia-release',
     title: 'New Release — bZ: Ambrosia (Twelve Cravings for the Food of the Gods)',
     description:
