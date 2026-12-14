@@ -108,3 +108,36 @@ costs 0 credits** (the download endpoint returns 200, not 402/403). Staged so fa
 pre-filled simultaneously — submit **Ambrosia** first, then fill each next album (same recipe: title/
 artist `bZ`/genre/language/cover `cover-3000.jpg`/per-track titles + songwriter + the AI disclosure).
 Track orders live in `src/data.ts` `ALBUMS[].trackIds`.
+
+## 📌 Session 3 update (2026-12-14) — lyrics sync + marketing SHIPPED
+
+### ✅ Word-level lyrics for all 12 Ambrosia tracks (deployed)
+
+The 12 new tracks had **zero** word-level timing (`public/lyrics/<id>.json`) — karaoke/fullscreen
+couldn't highlight or seek. Fixed end-to-end + deployed:
+
+- Transcribed via **CF Workers AI `@cf/openai/whisper-large-v3-turbo`** (accurate on sung vocals;
+  local `whisper.cpp base.en` labeled vocals "[MUSIC PLAYING]") — authed with the **wrangler OAuth
+  token** (`ai:write`), **no OpenAI key**. `scripts/transcribe-cf.mjs` pattern → `data/whisper-cache/`.
+- `scripts/align-whisper-lyrics.mjs` fixed to read **`STATIC_LYRICS`** (lyrics moved out of `data.ts`
+  — stale-source drift) → `public/lyrics/<id>.json` (word + line timing).
+- 10/12 synced **74–97%**; `voh-rah-mor-ah` (non-lexical chant) + `aelia-lumara` (non-English vocals)
+  exempted in `validate-lyrics.mjs` (best-effort timing). `npm run lyrics:validate` → **194 clean**.
+
+### ✅ Marketing (deployed)
+
+- New **`/blog/ambrosia-release`** drop announcement (live 200, dual-registered: render + SEO + blog
+  card), grounded in the real album (nectar-trap→gospel-trap, Langston Hughes close).
+- `scripts/gen-sitemap.mjs` regex fixed to allow `/` → **all `blog/*` posts now in the sitemap**
+  (every article indexed — prior gap, press-release was also missing).
+- Marketing infra already auto-covers Ambrosia: RSS/`feed.xml` (12 tracks), `llms.txt`, OG cards,
+  `/embed/*`, per-track `/press/*`, AI share captions. Newsletter blast = Brian (opted-in, Listmonk;
+  mass-send is approval-gated).
+
+### WAV pull — Suno render-throughput gate (refined)
+
+Re-checked after ~1hr: **0/38 ready, 38 still "processing".** Suno renders fresh WAVs slowly +
+serialized; the only 2 that completed were polled repeatedly early. Bulk parallel polling does not
+cache them. So the 36 remaining WAVs need **sustained per-track polling** — free + resumable
+(`scripts/dk-fetch-wavs.mjs`), but Suno-render-gated, not forceable in one session. Same gate applies
+to stems + the 9 remaining Ambrosia MP4s.
