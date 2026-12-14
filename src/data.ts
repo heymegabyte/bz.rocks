@@ -404,6 +404,31 @@ export const ALBUMS: Album[] = [
       'aelia-lumara',
       'hold-fast-to-dreams'
     ]
+  },
+  {
+    id: 'million-overnight',
+    name: 'A Million Overnight',
+    cover: COVERS.c4,
+    tagline: 'Fourteen anthems for the overnight that took years',
+    description: 'The newest drop — the overnight-success gospel, told honest. Wake-up house, strategy rap, and cinematic gospel-trap carry fourteen songs from the first spark (“Wake Up, Wake Up,” “A Million Overnight”) through the long game (“Checkmate,” “Demon Senate”) and the temptations between (“Euphoria in Hell,” “Take the Fruit”) to peace and surrender (“Calm Mind, Open Heart,” “I Am the Tide”). Little by little, the beginning happened later.',
+    accent: '#5CFFB0',
+    releasedAt: '2026-12-14',
+    trackIds: [
+      'wake-up-wake-up',
+      'a-million-overnight',
+      'checkmate',
+      'demon-senate',
+      'calling-calling',
+      'point-to-your-star',
+      'god-is-good',
+      'euphoria-in-hell',
+      'take-the-fruit',
+      'little-by-little',
+      'the-beginning-happened-later',
+      'calm-mind-open-heart',
+      'bread-before-a-broadcast',
+      'i-am-the-tide'
+    ]
   }
 ];
 
@@ -2399,6 +2424,160 @@ export const TRACKS: Track[] = [
     vibe: 'New Orleans gospel-trap meditation',
     zone: { row: 33, col: 3 },
     wisdom: '“Hold fast to dreams, for if dreams die, life is a broken-winged bird that cannot fly.” — Langston Hughes'
+  },
+  {
+    id: 'wake-up-wake-up',
+    title: 'Wake Up, Wake Up',
+    artist: 'bZ',
+    file: '/audio/wake-up-wake-up.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'buoyant pitched-up vocal house',
+    zone: { row: 36, col: 0 },
+    wisdom: '“Wake up, sleeper, rise from the dead, and Christ will shine on you.” — Ephesians 5:14'
+  },
+  {
+    id: 'a-million-overnight',
+    title: 'A Million Overnight',
+    artist: 'bZ',
+    file: '/audio/a-million-overnight.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'intimate piano cinematic gospel-trap',
+    zone: { row: 36, col: 1 },
+    wisdom: '“Do not despise these small beginnings.” — Zechariah 4:10'
+  },
+  {
+    id: 'checkmate',
+    title: 'Checkmate',
+    artist: 'bZ',
+    file: '/audio/checkmate.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'alternating-voice uptempo rap',
+    zone: { row: 36, col: 2 },
+    wisdom: 'Plan all the way to the end — the end determines the beginning. — The 48 Laws of Power, Law 29'
+  },
+  {
+    id: 'demon-senate',
+    title: 'Demon Senate',
+    artist: 'bZ',
+    file: '/audio/demon-senate.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'cinematic orchestral gospel-trap urgency',
+    zone: { row: 36, col: 3 },
+    wisdom: '“Put on the full armor of God, so you can stand against the devil’s schemes.” — Ephesians 6:11'
+  },
+  {
+    id: 'calling-calling',
+    title: 'Calling, Calling',
+    artist: 'bZ',
+    file: '/audio/calling-calling.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'wide forest-jungle vocal house',
+    zone: { row: 36, col: 4 },
+    wisdom: '“Many are called, but few are chosen.” — Matthew 22:14'
+  },
+  {
+    id: 'point-to-your-star',
+    title: 'Point to Your Star',
+    artist: 'bZ',
+    file: '/audio/point-to-your-star.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'euphoric piano-soul trap EDM',
+    zone: { row: 36, col: 5 },
+    wisdom: '“We saw his star when it rose and have come to worship him.” — Matthew 2:2'
+  },
+  {
+    id: 'god-is-good',
+    title: 'God Is Good',
+    artist: 'bZ',
+    file: '/audio/god-is-good.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'haunting cathedral dark gospel-trap',
+    zone: { row: 36, col: 6 },
+    wisdom: '“Give thanks to the Lord, for he is good; his love endures forever.” — Psalm 136:1'
+  },
+  {
+    id: 'euphoria-in-hell',
+    title: 'Euphoria in Hell',
+    artist: 'bZ',
+    file: '/audio/euphoria-in-hell.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'melodic male-soul, female-vocal gospel-trap',
+    zone: { row: 36, col: 7 },
+    wisdom: '“Though I walk through the valley of the shadow of death, I will fear no evil.” — Psalm 23:4'
+  },
+  {
+    id: 'take-the-fruit',
+    title: 'Take the Fruit',
+    artist: 'bZ',
+    file: '/audio/take-the-fruit.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'southern-gothic tape-worn soul',
+    zone: { row: 36, col: 8 },
+    wisdom: '“No temptation has overtaken you except what is common… he will also provide a way out.” — 1 Corinthians 10:13'
+  },
+  {
+    id: 'little-by-little',
+    title: 'Little by Little',
+    artist: 'bZ',
+    file: '/audio/little-by-little.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'analog-saturated sidechain gospel-trap',
+    zone: { row: 36, col: 9 },
+    wisdom: '“Whoever is faithful with little will be faithful with much.” — Luke 16:10'
+  },
+  {
+    id: 'the-beginning-happened-later',
+    title: 'The Beginning Happened Later',
+    artist: 'bZ',
+    file: '/audio/the-beginning-happened-later.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'anthemic cinematic gospel-trap',
+    zone: { row: 36, col: 10 },
+    wisdom: '“So the last will be first, and the first last.” — Matthew 20:16'
+  },
+  {
+    id: 'calm-mind-open-heart',
+    title: 'Calm Mind, Open Heart',
+    artist: 'bZ',
+    file: '/audio/calm-mind-open-heart.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'chill forest-folk tribal house',
+    zone: { row: 36, col: 11 },
+    wisdom: '“You will keep in perfect peace those whose minds are steadfast.” — Isaiah 26:3'
+  },
+  {
+    id: 'bread-before-a-broadcast',
+    title: 'Bread Before a Broadcast',
+    artist: 'bZ',
+    file: '/audio/bread-before-a-broadcast.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'dark D-minor haunting gospel-trap',
+    zone: { row: 36, col: 12 },
+    wisdom: '“Let your light shine before others, that they may see your good deeds.” — Matthew 5:16'
+  },
+  {
+    id: 'i-am-the-tide',
+    title: 'I Am the Tide',
+    artist: 'bZ',
+    file: '/audio/i-am-the-tide.mp3',
+    cover: COVERS.c4,
+    album: 'million-overnight',
+    vibe: 'transcendent orchestral gospel-trap',
+    zone: { row: 36, col: 13 },
+    wisdom: '“Deep calls to deep in the roar of your waterfalls.” — Psalm 42:7'
   }
 ];
 
