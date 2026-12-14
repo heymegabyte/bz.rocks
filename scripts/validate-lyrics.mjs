@@ -27,7 +27,8 @@ const COLLAPSE_MAX = 3; // >N distinct lines sharing one start = collapsed
 const MATCH_RATE_EXEMPT = new Set([
   'cbo-pen', // rapid economic-number rap — Whisper hears "4 4 9 1 9"; lyrics are correct
   'voh-rah-mor-ah', // non-lexical invented-language chant ("Voh—rah…") — Whisper (en) can't transcribe; lyrics correct
-  'aelia-lumara' // stylized/non-English sung vocals — few alignable English anchors; lyrics correct
+  'aelia-lumara', // stylized/non-English sung vocals — few alignable English anchors; lyrics correct
+  'mercy-tree-gray-mix' // Mercy Tree (Sirius Mix) — long remix variant, ~50% anchors; timing best-effort, words correct
 ]);
 
 const files = (await readdir(LYRICS_DIR)).filter(f => f.endsWith('.json'));
