@@ -21,6 +21,7 @@ The app is a single-page experience. The audio element is created once and persi
 | Task                             | File                                                                                     |
 | -------------------------------- | ---------------------------------------------------------------------------------------- |
 | New track or album               | `src/data.ts`                                                                            |
+| New-release press + promo (AUTO) | Every new album auto-ships a **3000-word+ grounded press release** + 15-idea promo (no prompt needed). Scaffold: `node scripts/gen-album-press-release.mjs <album-id>` → paste into `src/content-pages.ts` CONTENT_PAGES + `src/track-meta.ts` CONTENT_PAGES_SEO + add the slug to `BLOG_RELEASE_DATES` (crawlable NewsArticle JSON-LD) + a `/press` hub link + blog-index card. Promo copy staged in `docs/press/<album>/`. Standard: agent-skills `album-release-press-and-promo`; plan: `docs/press/PROMOTION-PLAN.md`. |
 | Per-route SEO / OG tags          | `src/track-meta.ts` (consumed by `worker/index.ts`)                                      |
 | Transport UI / app shell         | `src/main.ts` (large; search first)                                                      |
 | AI DJ drawer                     | `src/ai-chat.ts`                                                                         |

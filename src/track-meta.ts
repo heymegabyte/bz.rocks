@@ -671,6 +671,43 @@ const CONTENT_PAGES_SEO: Array<{ slug: string; title: string; description: strin
   }
 ];
 
+// Press-release blog posts get a crawlable NewsArticle block (Google News /
+// rich-results eligibility + GEO). Dates are the album release dates — accurate,
+// never fabricated; add a slug here when a new release press post ships.
+const BLOG_RELEASE_DATES: Record<string, string> = {
+  'blog/a-million-overnight-release': '2026-12-14',
+  'blog/ambrosia-release': '2026-12-14',
+  'blog/press-release-wake-up-alice': '2026-10-18'
+};
+
+function newsArticleJsonLd(
+  headline: string,
+  description: string,
+  url: string,
+  image: string,
+  datePublished: string
+): object {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline,
+    description,
+    image,
+    datePublished,
+    dateModified: datePublished,
+    author: { '@type': 'MusicGroup', name: ARTIST, url: SITE_ORIGIN },
+    publisher: {
+      '@type': 'Organization',
+      name: 'bZ — bz.rocks',
+      url: SITE_ORIGIN,
+      logo: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/apple-touch-icon.png` }
+    },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+    articleSection: 'Music',
+    isPartOf: { '@type': 'Blog', name: 'bZ Journal', url: `${SITE_ORIGIN}/blog` }
+  };
+}
+
 function contentPageSeo(c: { slug: string; title: string; description: string; og: string }): RouteSeo {
   const path = `/${c.slug}`;
   const url = `${SITE_ORIGIN}${path}`;
@@ -714,7 +751,10 @@ function contentPageSeo(c: { slug: string; title: string; description: string; o
         ]
       },
       // The merch page gets a Product ItemList for shopping rich results.
-      ...(c.slug === 'merch' ? [merchItemListJsonLd()] : [])
+      ...(c.slug === 'merch' ? [merchItemListJsonLd()] : []),
+      ...(BLOG_RELEASE_DATES[c.slug]
+        ? [newsArticleJsonLd(c.title, description, url, ogImage, BLOG_RELEASE_DATES[c.slug])]
+        : [])
     ],
     seoBody: `<h1>${c.title}</h1><p>${description}</p><p><a href="/">bZ — bz.rocks</a></p>`
   };
