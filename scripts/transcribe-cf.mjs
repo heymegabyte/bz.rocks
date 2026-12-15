@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 const TOK = process.env.CF_TOK, ACCT = process.env.CF_ACCT;
-const IDS = ['ambrosia','ambrosia-rigel-mix','more-ambrosia','a-little-more','more','leave-a-light-alight','dont-go-stealing-my-heart','dont-go-stealing-antares-mix','lost-my-ticket','voh-rah-mor-ah','aelia-lumara','hold-fast-to-dreams'];
+const _DEF = ['ambrosia','ambrosia-rigel-mix','more-ambrosia','a-little-more','more','leave-a-light-alight','dont-go-stealing-my-heart','dont-go-stealing-antares-mix','lost-my-ticket','voh-rah-mor-ah','aelia-lumara','hold-fast-to-dreams'];
+const IDS = process.argv.slice(2).length ? process.argv.slice(2) : _DEF;
 await mkdir('data/whisper-cache', { recursive: true });
 const tmp = '/tmp/wtest';
 for (const id of IDS) {
