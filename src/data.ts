@@ -2497,6 +2497,7 @@ export const TRACKS: Track[] = [
     title: 'God Is Good',
     artist: 'bZ',
     file: '/audio/god-is-good.mp3',
+    video: '/media/pub/god-is-good.mp4',
     cover: COVERS.million,
     album: 'million-overnight',
     vibe: 'haunting cathedral dark gospel-trap',
