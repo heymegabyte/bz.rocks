@@ -14,24 +14,25 @@ const ROOT = resolve(import.meta.dirname, '..');
 const ACCT = '84fa0d1b16ff8086dd958c468ce7fd59';
 const MODEL = 'minimax/hailuo-2.3';
 const RUN = `https://api.cloudflare.com/client/v4/accounts/${ACCT}/ai/run`;
-const KF = resolve(ROOT, 'scripts/films/god-is-good/keyframes-v2');
-const CACHE = resolve(ROOT, '.cache/god-is-good-v2');
+const KF = resolve(ROOT, 'scripts/films/god-is-good/keyframes-v3');
+const CACHE = resolve(ROOT, '.cache/god-is-good-v3');
 const OUT = resolve(ROOT, 'public/media/pub/god-is-good.mp4');
 await mkdir(CACHE, { recursive: true });
 const log = (...a) => console.log(`[gig60 ${new Date().toISOString().slice(11, 19)}]`, ...a);
 
-// grounded cinematic HBO motion from each photoreal still. No supernatural.
+// V3 gnome-sin concept. Hyper-real HBO motion; the GNOMES stay perfectly still (they are ceramic),
+// the humans move — reinforcing the sin→gnome reveal. Sensual = tasteful, no explicit.
 const SHOTS = [
-  { kf: 's01-cathedral', motion: 'slow cinematic push-in toward her as she lifts her gaze into the pouring dawn light, dust motes drifting, her emerald gown shifting gently' },
-  { kf: 's02-rooftop', motion: 'a sweeping cinematic orbit around him on the rooftop edge, his suit jacket billowing in the wind, the glowing city skyline turning behind him' },
-  { kf: 's03-rain-noir', motion: 'he strides forward through the neon rain, bright reflections rippling on the wet street, a slow dramatic tracking shot, cinematic haze' },
-  { kf: 's04-choir', motion: 'the gospel choir sways and sings with building energy, hands rising, warm candlelight flickering, a slow push-in across their joyful faces' },
-  { kf: 's05-gala', motion: 'she glides gracefully across the marble ballroom, her liquid-gold gown flowing behind her, chandeliers glittering, an elegant slow dolly' },
-  { kf: 's06-convertible', motion: 'the vintage convertible races down the open desert highway at sunrise, their hair streaming in the wind, a fast exhilarating tracking shot alongside' },
-  { kf: 's07-boxer', motion: 'he finishes wrapping his hands and raises his fists with focused resolve, dust drifting through the sunbeams, a slow powerful push-in' },
-  { kf: 's08-penthouse', motion: 'a slow cinematic dolly toward her at the window as she gazes over the glittering night city, soft reflections, contemplative and still' },
-  { kf: 's09-mother', motion: 'she gently sways holding her baby in the golden doorway light, a tender slow push-in, warm and intimate' },
-  { kf: 's10-sunrise', motion: 'the diverse group raise their arms higher toward the breaking golden sunrise, a soaring slow crane-up and pull-back over the rooftop, triumphant' },
+  { kf: 's01-garden', motion: 'a slow cinematic push-in across the moonlit garden of ceramic gnomes toward the glowing mansion, fog drifting, candlelight flickering in the windows, the gnomes perfectly still' },
+  { kf: 's02-affair', motion: 'the couple draw slowly closer in a charged, sensual candlelit embrace, intimate and sultry, her hand sliding to the back of his neck, the ceramic gnome on the mantel unmoving' },
+  { kf: 's03-liar', motion: 'he laughs and raises his champagne with a charming, deceitful smile, the glittering gala shifting around him, a slow cinematic push-in, the little gnome on the table still' },
+  { kf: 's04-bed-gnome', motion: 'a slow quiet dolly across the rumpled silk sheets toward the ceramic gnome resting on the pillow as the man sleeps, soft morning light, eerie stillness, the gnome perfectly motionless' },
+  { kf: 's05-cruel', motion: 'she hurls the glass of red wine with a cold imperious sneer, the wine splashing across the marble, seductive and cruel, the row of ceramic gnomes watching, unmoving' },
+  { kf: 's06-murder', motion: 'smoke curls slowly from the lowered pistol as he stares down coldly, lamplight trembling, a slow tense push-in, strictly implied, nothing graphic shown, the gnome on the desk still' },
+  { kf: 's07-chair-gnome', motion: 'a slow cinematic reveal pushing in on the ceramic gnome seated in the velvet armchair wearing the red boutonnière, champagne fizzing beside it, elegant guests drifting past unaware, the gnome motionless' },
+  { kf: 's08-decadence', motion: 'the languid group shift and recline in the hazy golden light, sensual and slow, smoke drifting, and the two ceramic gnome figures seated among them stay perfectly still, a slow dolly' },
+  { kf: 's09-realize', motion: 'she turns in dawning fear, candlelight trembling, ceramic gnomes multiplying in the mirrors around her, her pale porcelain fingertips held up, a tense slow push-in' },
+  { kf: 's10-dawn', motion: 'a soaring slow crane-up and pull-back over the dawn garden now full of ceramic gnomes where the people once stood, golden mist rising, haunting and beautiful' },
 ];
 
 function token() { return readFile(`${process.env.HOME}/.wrangler/config/default.toml`, 'utf8').then(t => t.match(/^oauth_token\s*=\s*"([^"]+)"/m)?.[1]); }
