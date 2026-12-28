@@ -41,7 +41,8 @@
     "analyze-audio": "python3 scripts/analyze-audio.py",
     "sync-lyrics:whisper-cache": "node scripts/whisper-cache.mjs",
     "sync-lyrics:align": "node scripts/align-whisper-lyrics.mjs",
-    "sync-lyrics:all": "npm run sync-lyrics:whisper-cache && npm run sync-lyrics:align"
+    "sync-lyrics:all": "npm run sync-lyrics:whisper-cache && npm run sync-lyrics:align",
+    "verify:theme-tools": "node --experimental-strip-types src/theme-tools-thin-shell.ts --verify"
   },
   "dependencies": {
     "@sentry/cloudflare": "^11.4.0",
@@ -62,5 +63,11 @@
     "vite": "^6.0.7",
     "vitest": "^2.1.9",
     "wrangler": "^4.87.0"
+  },
+  "themeTools": {
+    "schemaVersion": 2,
+    "consumerMode": "thin-shell",
+    "canonicalPackages": 28,
+    "voiceProvider": "voicekit-17k-grant"
   }
 }

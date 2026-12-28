@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "packageContract": "@theme.tools/blog",
+  "editorContract": "@theme.tools/blog/editor",
+  "repository": "music.megabyte.space",
+  "domain": "music.megabyte.space",
+  "updatedAt": "2026-11-19T01:58:55.577Z",
+  "files": [
+    "content/posts/lossless-web-audio-player-architecture.json"
+  ]
+}

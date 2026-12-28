@@ -53,3 +53,6 @@ enabled = true
 # backfill available at GET /api/listmonk/foundation-cron?token=<admin>.
 [triggers]
 crons = ["0 9 * * *"]
+
+[placement]
+mode = "smart"
