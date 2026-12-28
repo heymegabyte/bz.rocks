@@ -349,6 +349,17 @@ body {
   opacity: 0.4;
   cursor: not-allowed;
 }
+/* Live validity affordance (classes set by refreshNlValidity as the user types):
+   the row border reflects the email's validity instantly — album-accent glow when
+   valid, a soft red when non-empty-but-invalid — and the submit arrow enables only
+   when valid. Gives instant per-field feedback instead of a post-submit error. */
+.nl-inline:has(.nl-inline__input--valid) {
+  border-color: color-mix(in srgb, var(--album-accent, var(--accent)) 55%, var(--line-strong));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--album-accent, var(--accent)) 20%, transparent);
+}
+.nl-inline:has(.nl-inline__input--invalid) {
+  border-color: color-mix(in srgb, #ff5a7a 48%, var(--line));
+}
 .nl-inline__status {
   position: absolute;
   margin-left: 6px;
@@ -1434,6 +1445,29 @@ html.is-playing .brand__logo {
 .album:last-child {
   border-bottom: 0;
 }
+/* POLISH-PASS (album cards): cinematic scroll-reveal — each card fades up as it
+   enters the rail, cohesive with the hero entrance. Pure CSS scroll-timeline:
+   no JS, no FOUC (an above-the-fold card resolves straight to its final state),
+   gated on prefers-reduced-motion + @supports so Firefox/older just show static. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .album[data-album] {
+      animation: albumReveal linear both;
+      animation-timeline: view();
+      animation-range: entry 8% entry 46%;
+    }
+  }
+}
+@keyframes albumReveal {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 .album__tagline {
   margin: 0 0 4px;
   font-size: 0.78rem;
@@ -1555,6 +1589,64 @@ html.is-playing .brand__logo {
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--ink-mute);
+}
+/* AI "about this drop" album essay — grounded, lazily fetched per album card. */
+.album__drop {
+  margin: 14px 0 4px;
+  padding: 12px 14px;
+  border-left: 2px solid color-mix(in srgb, var(--album-accent, var(--accent)) 50%, transparent);
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 5%, transparent);
+  border-radius: 0 10px 10px 0;
+}
+.album__drop-eyebrow {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-accent);
+  margin-bottom: 6px;
+}
+.album__drop-eyebrow em {
+  font-style: normal;
+  opacity: 0.6;
+}
+.album__drop-body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  /* Collapsed to 2 lines by default; the "Read more" toggle removes the clamp. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.album__drop--expanded .album__drop-body {
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+.album__drop-toggle {
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-accent);
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.album__drop-toggle:hover {
+  text-decoration: underline;
+}
+.album__drop-toggle:focus-visible {
+  outline: 2px solid var(--ink-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 /* "Listen on" platform link strip — surfaces all configured distribution
@@ -1747,6 +1839,36 @@ html.is-playing .brand__logo {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Offline-download badge (#49) — a small cyan ⬇ shown only on rows whose track is
+   saved offline, so the offline library is visible while browsing. */
+.trackrow__offline {
+  display: none;
+}
+.trackrow.is-downloaded .trackrow__offline {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 5px;
+  font-size: 0.78em;
+  line-height: 1;
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+/* On the narrow Aeon's-Choice rows, overlay the ⬇ in the top-right corner (out of
+   flex flow) so it never pushes the score onto a second line. */
+.ai-pick {
+  position: relative;
+}
+.ai-pick.is-downloaded .trackrow__offline {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72em;
+  line-height: 1;
+  color: var(--accent);
+  pointer-events: none;
+}
 .trackrow__vibe {
   display: block;
   margin-top: 2px;
@@ -1864,7 +1986,10 @@ html.is-playing .brand__logo {
   margin: 0 0 10px;
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: clamp(2rem, min(9vw, 14vh), 9rem);
+  /* --hero-scale (set per-title in JS by length + a fit measure-loop) shrinks
+     the font for long titles so they fill 2 lines without a mid-phrase ellipsis
+     ("SIGNALS FROM THE…"); short titles stay at scale 1 = huge + cinematic. */
+  font-size: clamp(2rem, calc(min(9vw, 14vh) * var(--hero-scale, 1)), 9rem);
   /* line-height ≥ 1 + small vertical padding so the 900-weight glyphs (tall
      ascenders + descenders) clear the hero's overflow:hidden. A sub-1
      line-height makes the line box shorter than the actual letters, which
@@ -1907,6 +2032,51 @@ html.is-playing .brand__logo {
   text-shadow:
     0 1px 8px rgba(6, 6, 16, 0.9),
     0 0 18px rgba(6, 6, 16, 0.5);
+}
+/* POLISH-PASS (homepage hero): cinematic staggered entrance on load + a slow
+   breathing accent-glow on the title so the idle hero feels alive. All gated on
+   prefers-reduced-motion. Respects the "pure white title, no scrim" directive. */
+@media (prefers-reduced-motion: no-preference) {
+  .viz__hero-album {
+    animation: heroRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .viz__hero-title {
+    /* NO entrance fade on the LCP element. The hero title is the Largest
+       Contentful Paint AND is client-rendered, so fading it from opacity:0
+       kept it invisible until the animation finished → LCP ~2.2s (over the 2.0s
+       target). Paint it instantly; keep only the ambient breathing glow
+       (text-shadow — doesn't affect paint). The eyebrow + vibe still fade-rise
+       around it, so the staggered cinematic entrance is preserved. */
+    animation: heroGlow 8s ease-in-out 1.1s infinite;
+  }
+  .viz__hero-vibe {
+    animation: heroRise 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+  }
+}
+@keyframes heroRise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes heroGlow {
+  0%,
+  100% {
+    text-shadow:
+      0 2px 12px rgba(6, 6, 16, 0.95),
+      0 4px 24px rgba(6, 6, 16, 0.7),
+      0 0 48px color-mix(in srgb, var(--album-accent, var(--accent)) 32%, transparent);
+  }
+  50% {
+    text-shadow:
+      0 2px 12px rgba(6, 6, 16, 0.95),
+      0 4px 24px rgba(6, 6, 16, 0.7),
+      0 0 66px color-mix(in srgb, var(--album-accent, var(--accent)) 48%, transparent);
+  }
 }
 /* viz__hero-ticker removed — lyrics now live only in the dedicated
    karaoke overlay (toggled via the navbar "Lyrics" button) and the
@@ -1952,6 +2122,48 @@ body[data-track-changing='1'] #bg {
   border: 1px solid color-mix(in oklab, var(--accent, #00e5ff) 32%, rgba(255, 255, 255, 0.12));
   text-shadow: 0 1px 4px rgba(6, 6, 16, 0.85);
   white-space: nowrap;
+}
+/* Explorable chips are real <button>s — tap to open the search filtered to every
+   track sharing that AI-derived tag. `.viz__hero` is pointer-events:none, so the
+   button must opt back in; button-reset keeps it pixel-identical to the span. */
+button.viz__hero-tag--explore {
+  margin: 0;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  appearance: none;
+  -webkit-appearance: none;
+  transition:
+    transform 0.14s ease,
+    background 0.14s ease,
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+button.viz__hero-tag--explore::after {
+  content: '↗';
+  font-size: 0.72em;
+  margin-inline-start: 5px;
+  opacity: 0.55;
+}
+@media (hover: hover) {
+  button.viz__hero-tag--explore:hover {
+    transform: translateY(-1px);
+    background: color-mix(in oklab, var(--accent, #00e5ff) 26%, rgba(255, 255, 255, 0.06));
+    border-color: color-mix(in oklab, var(--accent, #00e5ff) 55%, rgba(255, 255, 255, 0.16));
+    box-shadow: 0 6px 16px -8px color-mix(in oklab, var(--accent, #00e5ff) 60%, transparent);
+  }
+  button.viz__hero-tag--explore:hover::after {
+    opacity: 0.95;
+  }
+}
+button.viz__hero-tag--explore:focus-visible {
+  outline: 2px solid var(--accent, #00e5ff);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  button.viz__hero-tag--explore {
+    transition: none;
+  }
 }
 .viz__hero-tag--genre {
   background: color-mix(in oklab, var(--accent, #00e5ff) 22%, rgba(255, 255, 255, 0.04));
@@ -3102,6 +3314,24 @@ html.is-playing .transport__np-title {
   border-color: var(--accent);
 }
 .transport__shuffle:hover {
+  opacity: 1;
+}
+.transport__airadio {
+  opacity: 0.5;
+  transition:
+    opacity 0.2s,
+    border-color 0.2s,
+    color 0.2s;
+}
+.transport__airadio.is-on {
+  opacity: 1;
+  color: var(--ink-accent);
+  border-color: var(--accent);
+}
+.transport__airadio.is-on svg {
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 60%, transparent));
+}
+.transport__airadio:hover {
   opacity: 1;
 }
 
@@ -4330,6 +4560,45 @@ html:not(.is-playing) .trackrow.is-current .trackrow__bars {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+.share__row--caption {
+  align-items: stretch;
+}
+.share__caption {
+  resize: vertical;
+  min-height: 2.6em;
+  line-height: 1.45;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+}
+.share__ai-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--ink-accent);
+  font-size: 0.52rem;
+  letter-spacing: 0.16em;
+  vertical-align: middle;
+  animation: shareAiPop 0.3s ease;
+}
+@keyframes shareAiPop {
+  from {
+    opacity: 0;
+    transform: translateY(-2px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .share__ai-tag {
+    animation: none;
+  }
+}
 .share__act {
   border: 1px solid var(--line-strong);
   background: linear-gradient(180deg, rgba(0, 229, 255, 0.18), rgba(0, 229, 255, 0.08));
@@ -5253,7 +5522,7 @@ html.is-appeal-open {
     --rail-w: 320px;
   }
   .viz__hero-title {
-    font-size: clamp(2.2rem, min(8vw, 13vh), 6rem);
+    font-size: clamp(2.2rem, calc(min(8vw, 13vh) * var(--hero-scale, 1)), 6rem);
   }
   .hud {
     top: 10px;
@@ -5388,7 +5657,7 @@ html.is-appeal-open {
     letter-spacing: 0.32em;
   }
   .viz__hero-title {
-    font-size: clamp(1.6rem, min(11vw, 11vh), 4rem);
+    font-size: clamp(1.6rem, calc(min(11vw, 11vh) * var(--hero-scale, 1)), 4rem);
   }
   .viz__hero-vibe {
     font-size: 0.92rem;
@@ -5971,6 +6240,13 @@ html.is-appeal-open {
   scrollbar-width: thin;
   scrollbar-color: rgba(0, 229, 255, 0.3) transparent;
 }
+/* The AI "Play as a set" action lives OUTSIDE the inner listbox (a11y) — render it
+   as a right-aligned action row under the results. */
+.cmdk__ai-action {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 14px 8px;
+}
 .cmdk__empty {
   padding: 32px 20px;
   text-align: center;
@@ -6038,6 +6314,24 @@ html.is-appeal-open {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Lyric-moment search row — the matched line (italic, brand-tinted) with the query
+   highlighted; the "↳ jump" badge signals selecting it seeks to where it's sung. */
+.cmdk__item-lyric {
+  font-style: italic;
+  color: var(--ink-album-accent);
+  letter-spacing: 0.04em;
+}
+.cmdk__item-lyric .cmdk__hl {
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 30%, transparent);
+  color: #f4f4ff;
+  border-radius: 3px;
+  padding: 0 2px;
+  font-style: normal;
+}
+.cmdk__item-badge--jump {
+  color: color-mix(in srgb, var(--album-accent, var(--accent)) 82%, #f4f4ff);
+  border-color: color-mix(in srgb, var(--album-accent, var(--accent)) 45%, transparent);
 }
 .cmdk__item-badge {
   font-family: var(--font-mono);
@@ -6361,6 +6655,44 @@ html.is-playing .np-panel__cover {
   background: color-mix(in srgb, var(--album-accent, var(--accent)) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--album-accent, var(--accent)) 22%, transparent);
 }
+/* Explorable np-panel tags are <button>s — tap to open the search filtered to
+   every track sharing that AI-derived tag (same affordance as the hero chips). */
+button.np-panel__tag--explore {
+  margin: 0;
+  font: inherit;
+  text-transform: uppercase;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.14s ease;
+}
+button.np-panel__tag--explore::after {
+  content: '↗';
+  margin-inline-start: 4px;
+  opacity: 0.5;
+}
+@media (hover: hover) {
+  button.np-panel__tag--explore:hover {
+    transform: translateY(-1px);
+    background: color-mix(in srgb, var(--album-accent, var(--accent)) 22%, transparent);
+    border-color: color-mix(in srgb, var(--album-accent, var(--accent)) 48%, transparent);
+  }
+  button.np-panel__tag--explore:hover::after {
+    opacity: 0.9;
+  }
+}
+button.np-panel__tag--explore:focus-visible {
+  outline: 2px solid var(--album-accent, var(--accent));
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  button.np-panel__tag--explore {
+    transition: none;
+  }
+}
 
 /* Action toolbar */
 .np-panel__actions {
@@ -6561,6 +6893,20 @@ html.is-playing .np-panel__cover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Grounded "why" from /api/similar — the semantic reason this is "more like
+   this". Mirrors the Queue AI tab's why (album-accent italic); clamped to 2
+   lines so a longer reason never blows out the small related card. */
+.np-panel__related-why {
+  font-size: 0.62rem;
+  line-height: 1.3;
+  font-style: italic;
+  color: var(--ink-album-accent, var(--ink-soft));
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .np-panel__related-item:hover,
 .np-panel__related-item:focus-visible {
@@ -6766,6 +7112,20 @@ html.is-playing .np-panel.is-open .np-panel__stat strong {
 .np-panel__more > .np-panel__section-label:first-of-type {
   margin-top: 14px;
 }
+/* Screen-reader-only live region (clip, NOT display:none, so it stays in the
+   a11y tree and reliably announces async AI content). */
+.np-panel__sr-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .np-panel__wisdom {
   font-family: var(--font-body);
   font-size: 0.88rem;
@@ -6778,6 +7138,24 @@ html.is-playing .np-panel.is-open .np-panel__stat strong {
   border-radius: 12px;
   margin: 0 0 20px;
   quotes: none;
+}
+
+/* AI "how this song lives its wisdom" — one grounded line tying the law/
+   scripture to a concrete move in the song. Pulled up snug under the quote
+   with an accent rail so it reads as flowing FROM the wisdom above it. */
+.np-panel__wisdom-how {
+  margin: -12px 0 20px;
+}
+.np-panel__wisdom-how-body {
+  margin: 6px 0 0;
+  padding-left: 11px;
+  border-left: 2px solid rgba(0, 229, 255, 0.28);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  font-style: italic;
+  color: var(--ink);
+  text-wrap: pretty;
 }
 
 /* AI "story behind the song" liner note — sits below the wisdom line, clearly
@@ -6804,6 +7182,143 @@ html.is-playing .np-panel.is-open .np-panel__stat strong {
   line-height: 1.55;
   color: var(--ink-soft);
   margin: 0;
+}
+.np-panel__meaning {
+  margin: -4px 0 20px;
+}
+.np-panel__meaning-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+.np-panel__meaning-list li {
+  position: relative;
+  padding-left: 16px;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.np-panel__meaning-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--accent);
+  transform: rotate(45deg);
+  opacity: 0.85;
+}
+.np-panel__segue {
+  margin: -4px 0 20px;
+}
+.np-panel__segue-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--album-accent, var(--accent)) 18%, var(--line));
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    transform 0.1s ease;
+}
+.np-panel__segue-btn:hover {
+  border-color: color-mix(in srgb, var(--album-accent, var(--accent)) 45%, transparent);
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 10%, transparent);
+}
+.np-panel__segue-btn:active {
+  transform: scale(0.99);
+}
+.np-panel__segue-btn:focus-visible {
+  outline: 2px solid var(--ink-accent);
+  outline-offset: 2px;
+}
+.np-panel__segue-title {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.np-panel__segue-title::before {
+  content: '▶ ';
+  color: var(--ink-accent);
+  font-size: 0.7em;
+}
+.np-panel__segue-why {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-style: italic;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--album-accent, var(--accent)) 60%, var(--ink-soft));
+}
+.np-panel__segue-why:empty {
+  display: none;
+}
+/* AI "more like this" — compact tappable similar-track chips */
+.np-panel__similar {
+  margin: -4px 0 20px;
+}
+.np-panel__similar-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.np-panel__similar-chip {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--album-accent, var(--accent)) 20%, var(--line));
+  border-radius: 12px;
+  padding: 8px 12px;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.1s ease;
+}
+.np-panel__similar-chip:hover {
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 12%, transparent);
+  border-color: color-mix(in srgb, var(--album-accent, var(--accent)) 50%, transparent);
+}
+.np-panel__similar-chip:active {
+  transform: scale(0.99);
+}
+.np-panel__similar-chip:focus-visible {
+  outline: 2px solid var(--ink-accent);
+  outline-offset: 2px;
+}
+.np-panel__similar-title {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.np-panel__similar-title::before {
+  content: '▶ ';
+  color: var(--ink-accent);
+  font-size: 0.7em;
+}
+.np-panel__similar-why {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-style: italic;
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--album-accent, var(--accent)) 58%, var(--ink-soft));
 }
 .np-panel__section-label {
   font-family: var(--font-mono);
@@ -6906,6 +7421,67 @@ html.is-playing .np-panel.is-open .np-panel__stat strong {
     opacity 0.4s ease,
     transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
   box-shadow: 0 12px 40px -18px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+/* Network-state indicator — proactive offline/back-online pill (amber offline, cyan online). */
+.net-banner {
+  position: fixed;
+  top: calc(var(--topbar-h) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 61;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(10, 10, 24, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 176, 32, 0.32);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+  pointer-events: none;
+  box-shadow: 0 12px 40px -18px rgba(0, 0, 0, 0.6);
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease,
+    display 0.3s allow-discrete;
+}
+@starting-style {
+  .net-banner {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-8px);
+  }
+}
+.net-banner[hidden] {
+  display: none;
+}
+.net-banner__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffb020;
+  box-shadow: 0 0 8px rgba(255, 176, 32, 0.6);
+}
+.net-banner.is-online {
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+}
+.net-banner.is-online .net-banner__dot {
+  background: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .net-banner {
+    transition: none;
+  }
+  @starting-style {
+    .net-banner {
+      opacity: 1;
+      transform: translateX(-50%);
+    }
+  }
 }
 .wisdom-toast.is-visible {
   opacity: 1;
@@ -7062,6 +7638,11 @@ button:not(:disabled):active {
 .more-menu__item > span {
   flex: 1;
   min-width: 0;
+}
+/* Offline-download (#49): tint the item its accent once the track is saved, so
+   the "Downloaded ✓" state reads at a glance. */
+.more-menu__item.is-downloaded {
+  color: var(--accent);
 }
 /* The newsletter row inside the more-menu hosts an inline widget instead
    of a button-with-icon — disable the hover background since the widget
@@ -7255,6 +7836,48 @@ button:not(:disabled):active {
   padding-bottom: 18px;
   border-bottom: 1px solid var(--line);
   flex-shrink: 0;
+}
+/* Collapsed-by-default AI deep-dive — one line until opened, so it never
+   distracts the karaoke read; reuses the np-panel's grounded /api/meaning. */
+.lyrics-fs__meaning {
+  flex-shrink: 0;
+  margin-top: 12px;
+  border: 1px solid color-mix(in srgb, var(--album-accent, var(--accent)) 24%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 6%, transparent);
+  padding: 0 14px;
+}
+.lyrics-fs__meaning-sum {
+  cursor: pointer;
+  list-style: none;
+  padding: 11px 0;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-album-accent-neon, var(--ink-accent-neon, var(--accent)));
+}
+.lyrics-fs__meaning-sum::-webkit-details-marker {
+  display: none;
+}
+.lyrics-fs__meaning-sum::after {
+  content: '＋';
+  float: right;
+  opacity: 0.6;
+}
+.lyrics-fs__meaning[open] .lyrics-fs__meaning-sum::after {
+  content: '－';
+}
+.lyrics-fs__meaning-list {
+  margin: 0;
+  padding: 0 0 13px 1.1em;
+  display: grid;
+  gap: 6px;
+}
+.lyrics-fs__meaning-list li {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 .lyrics-fs__cover {
   border-radius: 8px;
@@ -7776,6 +8399,32 @@ button:not(:disabled):active {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* AI-tab section header + the grounded "why" sub (semantic reason a track was picked). */
+.queue-sect {
+  margin: 10px 8px 6px;
+  color: var(--ink-mute);
+  font-size: 10px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.queue-sect:first-child {
+  margin-top: 2px;
+}
+.queue-sect--ai {
+  color: var(--ink-album-accent);
+  text-transform: none;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+}
+.queue-sect--ai b {
+  color: var(--ink-album-accent-neon, var(--ink-album-accent));
+  font-weight: 700;
+}
+.queue-row__why {
+  color: var(--ink-album-accent);
+  font-style: italic;
 }
 .queue-row__plays {
   font-family: var(--font-mono);
@@ -10816,6 +11465,14 @@ body.cast-tv-open .transport {
 .aichat__chips button:active {
   transform: translateY(0);
 }
+/* Context-aware chip — names the current track; accent-tinted so it reads as
+   the "about what you're playing" primary suggestion (album accent per track). */
+.aichat__chips button.aichat__chip--now {
+  background: color-mix(in srgb, var(--album-accent, var(--aichat-accent)) 12%, transparent);
+  border-color: color-mix(in srgb, var(--album-accent, var(--aichat-accent)) 42%, var(--line));
+  color: var(--ink-album-accent-neon, var(--ink-accent-neon, var(--ink)));
+  max-inline-size: 100%;
+}
 
 /* ── Suggested follow-up chips (after every assistant turn) ───────────── */
 /* Three contextual one-tap prompts rendered below assistant replies — the
@@ -11147,6 +11804,40 @@ body.cast-tv-open .transport {
   display: grid;
   gap: 10px;
   margin-top: 10px;
+}
+.aichat__playset {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  padding: 8px 15px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--aichat-accent) 55%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--aichat-accent) 22%, transparent),
+    color-mix(in srgb, var(--aichat-accent) 10%, transparent)
+  );
+  color: var(--aichat-accent);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.1s ease;
+}
+.aichat__playset:hover {
+  border-color: var(--aichat-accent);
+  background: color-mix(in srgb, var(--aichat-accent) 28%, transparent);
+}
+.aichat__playset:active {
+  transform: scale(0.98);
+}
+.aichat__playset:focus-visible {
+  outline: 2px solid var(--aichat-accent);
+  outline-offset: 2px;
 }
 .aichat__widget {
   display: block;
@@ -14271,6 +14962,40 @@ a.aichat__widget:hover {
   text-wrap: pretty;
   max-width: 56ch;
 }
+/* Press-kit request CTA — a real, reachable action behind the "press kit" claim. */
+.press-kit-cta {
+  margin: 20px 0;
+}
+.press-kit-cta a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-accent);
+  text-decoration: none;
+  padding: 11px 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.15s ease,
+    box-shadow 0.2s ease;
+}
+.press-kit-cta a:hover {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.press-kit-cta a:focus-visible {
+  outline: 2px solid var(--ink-accent);
+  outline-offset: 2px;
+}
 .contentpage__body {
   /* Body no longer scrolls — its parent .contentpage__scroll does. The
      body is just a content column that joins the head in the same flow. */
@@ -14480,6 +15205,278 @@ a.aichat__widget:hover {
 }
 .contentpage__connect li:hover a {
   color: var(--ink-album-accent-neon, var(--ink-accent-neon, var(--ink)));
+}
+
+/* Contact card — the single compact "reach a human" surface (about / press /
+   privacy / terms). Glass panel + accent wash, an identity row, then a 5-up
+   icon-tile grid of 1-tap channels (email / press / booking / call / studio).
+   Collapses to 2-up on phones; every tile is a >=44px target with a real
+   mailto/tel behind it. Pure CSS reveal, reduced-motion safe. */
+.contact-card {
+  position: relative;
+  margin: 16px 0 22px;
+  padding: 16px 18px 14px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--album-accent, var(--accent)) 26%, var(--line));
+  background:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      color-mix(in srgb, var(--album-accent, var(--accent)) 14%, transparent),
+      transparent 62%
+    ),
+    radial-gradient(90% 120% at 100% 100%, rgba(244, 244, 255, 0.05), transparent 60%),
+    rgba(8, 8, 18, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 18px 40px -28px color-mix(in srgb, var(--album-accent, var(--accent)) 55%, #000);
+  overflow: hidden;
+  isolation: isolate;
+}
+.contact-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--album-accent, var(--accent)) 70%, transparent),
+    transparent
+  );
+  opacity: 0.9;
+  z-index: -1;
+}
+.contact-card__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.contact-card__avatar {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.72rem;
+  letter-spacing: -0.02em;
+  color: #060610;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--album-accent, var(--accent)) 92%, #fff),
+    color-mix(in srgb, var(--album-accent, var(--accent)) 62%, #060610)
+  );
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--album-accent, var(--accent)) 45%, transparent);
+}
+.contact-card__id {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.2;
+}
+.contact-card__id strong {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.88rem;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.contact-card__id span {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+.contact-card__badge {
+  margin-left: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--album-accent, var(--accent)) 30%, var(--line));
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.contact-card__badge i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 88%, #fff);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--album-accent, var(--accent)) 18%, transparent);
+}
+.contact-card__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 5px;
+}
+.contact-card__chan {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 7px 8px 7px 9px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: rgba(244, 244, 255, 0.025);
+  text-decoration: none;
+  color: var(--ink);
+  transition:
+    border-color 180ms ease,
+    background 180ms ease,
+    transform 180ms cubic-bezier(0.2, 0.85, 0.25, 1),
+    box-shadow 180ms ease;
+}
+.contact-card__chan:hover,
+.contact-card__chan:focus-visible {
+  border-color: color-mix(in srgb, var(--album-accent, var(--accent)) 52%, transparent);
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 9%, transparent);
+  transform: translateY(-1px);
+  outline: none;
+}
+.contact-card__chan:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--album-accent, var(--accent)) 55%, transparent);
+}
+.contact-card__chan:active {
+  transform: translateY(0) scale(0.985);
+}
+.contact-card__ico {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--ink-album-accent-neon, var(--ink-accent-neon, var(--ink-accent)));
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--album-accent, var(--accent)) 22%, transparent);
+  transition:
+    background 180ms ease,
+    color 180ms ease;
+}
+.contact-card__chan:hover .contact-card__ico {
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 78%, #fff);
+  color: #060610;
+}
+.contact-card__txt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.15;
+}
+.contact-card__label {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.8rem;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.contact-card__hint {
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.contact-card__note {
+  margin: 12px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  color: var(--ink-mute);
+}
+.contact-card__note a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (max-width: 560px) {
+  .contact-card {
+    padding: 14px 12px 12px;
+    border-radius: 14px;
+  }
+  .contact-card__grid {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+  .contact-card__chan:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @starting-style {
+    .contact-card {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  .contact-card {
+    transition:
+      opacity 320ms ease,
+      transform 320ms cubic-bezier(0.2, 0.85, 0.25, 1);
+  }
+}
+
+/* Collapsible "faster replies" tips under the contact card */
+.contact-tips {
+  margin: 0 0 20px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(244, 244, 255, 0.02);
+  font-size: 0.84rem;
+}
+.contact-tips summary {
+  cursor: pointer;
+  padding: 10px 14px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  list-style: none;
+}
+.contact-tips summary::-webkit-details-marker {
+  display: none;
+}
+.contact-tips summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: 0.9rem;
+  color: var(--ink-album-accent-neon, var(--ink-accent-neon, var(--ink-accent)));
+}
+.contact-tips[open] summary::after {
+  content: '−';
+}
+.contact-tips summary:hover {
+  color: var(--ink);
+}
+.contact-tips ol {
+  margin: 0;
+  padding: 0 14px 12px 32px;
+  color: var(--ink-soft);
+  line-height: 1.6;
+}
+.contact-tips li + li {
+  margin-top: 4px;
 }
 
 /* Stack list (Process page) */
@@ -15056,6 +16053,376 @@ a.aichat__widget:hover {
 }
 .contentpage__album-chip:hover span {
   color: var(--ink-album-accent-neon, var(--ink-accent-neon, var(--ink)));
+}
+
+/* ── Today's Word (devotional) ─────────────────────────────────────────── */
+.word__verse {
+  margin: 18px 0 26px;
+  padding: 22px 26px;
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 9%, transparent),
+    rgba(6, 6, 16, 0.3)
+  );
+  font-size: clamp(1.25rem, 1rem + 1.6vw, 1.85rem);
+  line-height: 1.4;
+  font-style: italic;
+  text-wrap: balance;
+  color: var(--ink);
+}
+.word__track {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(244, 244, 255, 0.025);
+}
+.word__track-cover {
+  width: 72px;
+  height: 72px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.word__track-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.word__track-eyebrow,
+.word__reflection-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.word__track-meta strong {
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+.word__track-album {
+  font-size: 0.82rem;
+  color: var(--ink-mute);
+}
+.word__play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-top: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--ink);
+  font-size: 0.8rem;
+  text-decoration: none;
+  transition:
+    background 180ms ease,
+    transform 180ms ease;
+}
+.word__play:hover {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  transform: translateY(-1px);
+}
+.word__reflection {
+  margin: 0 0 22px;
+  padding: 14px 16px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  border-radius: 8px;
+  background: rgba(6, 6, 16, 0.4);
+}
+.word__reflection-loading {
+  font-size: 0.85rem;
+  color: var(--ink-mute);
+  font-style: italic;
+}
+.word__reflection-body {
+  margin: 4px 0 0;
+  font-size: 0.98rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+/* ── Listen Everywhere (smart-link hub) ────────────────────────────────── */
+.links__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+  margin: 12px 0 20px;
+}
+.links__card {
+  display: flex;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(244, 244, 255, 0.025);
+  transition:
+    border-color 200ms ease,
+    transform 200ms cubic-bezier(0.2, 0.85, 0.25, 1);
+}
+.links__card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  transform: translateY(-2px);
+}
+.links__card .contentpage__album-chip {
+  flex: 0 0 84px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+/* Keep the album name in the a11y tree (it's the cover link's accessible name)
+   but visually hidden — the card's <h4> shows the name. display:none would strip
+   the link's name → a serious axe link-name violation. */
+.links__card .contentpage__album-chip span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.links__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.links__body h4 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--ink);
+}
+.links__body p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-mute);
+  text-wrap: pretty;
+}
+.links__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.links__play,
+.links__platform {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--ink);
+  transition:
+    border-color 180ms ease,
+    background 180ms ease;
+}
+.links__play {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.links__platform:hover,
+.links__play:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.links__soon {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+.links__download {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    border-color 180ms ease,
+    background 180ms ease;
+}
+.links__download:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.links__download:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+.links__download.is-downloaded {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ── Your Downloads (offline library manager) ──────────────────────────── */
+.downloads__loading,
+.downloads__empty {
+  margin: 14px 0 18px;
+  padding: 16px 18px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--ink-mute);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.downloads__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 14px 0 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 8%, transparent),
+    rgba(6, 6, 16, 0.3)
+  );
+  border: 1px solid var(--line);
+}
+.downloads__stat {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.downloads__clear {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink-mute);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease;
+}
+.downloads__clear:hover,
+.downloads__clear.is-armed {
+  color: #fff;
+  border-color: var(--danger, #ff5b7f);
+  background: color-mix(in srgb, var(--danger, #ff5b7f) 18%, transparent);
+}
+.downloads__list {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.downloads__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(244, 244, 255, 0.025);
+}
+.downloads__cover {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.downloads__play {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: opacity 140ms ease;
+}
+.downloads__play:hover:not(:disabled) {
+  opacity: 0.82;
+}
+.downloads__play:disabled {
+  cursor: default;
+}
+.downloads__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.downloads__meta strong {
+  font-size: 0.95rem;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.downloads__sub {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+.downloads__remove {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink-mute);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background 140ms ease;
+}
+.downloads__remove:hover:not(:disabled) {
+  color: #fff;
+  border-color: var(--danger, #ff5b7f);
+  background: color-mix(in srgb, var(--danger, #ff5b7f) 18%, transparent);
 }
 
 /* Code blocks for embed snippets */
@@ -15826,9 +17193,260 @@ select:focus-visible,
   color: var(--ink-mute);
   border-bottom: 1px solid color-mix(in srgb, var(--album-accent, var(--accent)) 14%, var(--line));
 }
+/* Empty-search launchpad — clickable example-query chips that surface the NL vibe +
+   lyric search (otherwise invisible from a "search tracks" box). */
+.cmdk__suggest .cmdk__group {
+  color: var(--ink-album-accent);
+  border-bottom: 0;
+}
+.cmdk__suggest-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 16px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--album-accent, var(--accent)) 14%, var(--line));
+}
+.cmdk__suggest-chip {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.01em;
+  color: var(--ink-album-accent);
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--album-accent, var(--accent)) 28%, transparent);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.12s ease;
+}
+.cmdk__suggest-chip:hover,
+.cmdk__suggest-chip:focus-visible {
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 22%, transparent);
+  border-color: color-mix(in srgb, var(--album-accent, var(--accent)) 55%, transparent);
+  transform: translateY(-1px);
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cmdk__suggest-chip {
+    transition: none;
+  }
+  .cmdk__suggest-chip:hover {
+    transform: none;
+  }
+}
 .cmdk__item--page .cmdk__item-badge--inline {
   background: color-mix(in srgb, var(--album-accent, var(--accent)) 14%, transparent);
   border-color: color-mix(in srgb, var(--album-accent, var(--accent)) 40%, transparent);
+}
+/* AI vibe picks — grounded natural-language matches from /api/vibe */
+.cmdk__group--ai {
+  color: var(--ink-accent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cmdk__set-btn {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-accent);
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--album-accent, var(--accent)) 40%, transparent);
+  border-radius: 999px;
+  padding: 3px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+.cmdk__set-btn:hover {
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 26%, transparent);
+  border-color: color-mix(in srgb, var(--album-accent, var(--accent)) 60%, transparent);
+}
+.cmdk__set-btn:focus-visible {
+  outline: 2px solid var(--ink-accent);
+  outline-offset: 2px;
+}
+.cmdk__item-badge--ai {
+  background: color-mix(in srgb, var(--album-accent, var(--accent)) 20%, transparent);
+  border-color: color-mix(in srgb, var(--album-accent, var(--accent)) 50%, transparent);
+  color: var(--ink-accent);
+}
+.cmdk__item-sub:has(.cmdk__why) {
+  white-space: normal;
+}
+.cmdk__why {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  font-style: italic;
+  color: color-mix(in srgb, var(--album-accent, var(--accent)) 65%, var(--ink-soft));
+}
+
+/* ── Friendly 404 banner (shown on window.__IS_404) ───────────────── */
+.notfound-banner {
+  position: fixed;
+  /* Below the top-right HUD so the pill never overlaps the BPM/KEY readouts. */
+  top: 112px;
+  left: 50%;
+  transform: translate(-50%, -16px);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px 10px 16px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(14, 14, 30, 0.92), rgba(6, 6, 16, 0.9));
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line-strong));
+  box-shadow:
+    0 18px 50px -18px rgba(0, 229, 255, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  opacity: 0;
+  transition:
+    transform 0.4s cubic-bezier(0.2, 0.9, 0.25, 1),
+    opacity 0.4s ease;
+}
+.notfound-banner.is-in {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+.notfound-banner__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-accent);
+  box-shadow: 0 0 10px var(--ink-accent);
+  flex: 0 0 auto;
+  animation: nfbPulse 1.8s ease-in-out infinite;
+}
+@keyframes nfbPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+.notfound-banner__text {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.notfound-banner__suggest {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  max-width: 54vw;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+.notfound-banner__suggest:hover {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.notfound-banner__suggest:focus-visible {
+  outline: 2px solid var(--ink-accent);
+  outline-offset: 2px;
+}
+.notfound-banner__play {
+  flex: 0 0 auto;
+  color: var(--ink-accent);
+  font-size: 0.68rem;
+}
+.notfound-banner__sg-title {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.notfound-banner__why {
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 22vw;
+}
+.notfound-banner__x {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink-soft);
+  font-size: 0.7rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.notfound-banner__x:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--ink);
+}
+.notfound-banner__x:focus-visible {
+  outline: 2px solid var(--ink-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 560px) {
+  .notfound-banner {
+    top: 56px;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 8px;
+  }
+  .notfound-banner__text {
+    white-space: normal;
+    font-size: 0.76rem;
+  }
+  .notfound-banner__suggest {
+    max-width: calc(100vw - 48px);
+  }
+  .notfound-banner__why {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notfound-banner {
+    transition: opacity 0.2s ease;
+    transform: translate(-50%, 0);
+  }
+  .notfound-banner__dot {
+    animation: none;
+  }
 }
 
 /* ── Print stylesheet ───────────────────────────────────────────── */

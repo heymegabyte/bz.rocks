@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Replicates real-favicongenerator output from a single 1024+ master PNG.
+ * Replicates real-favicongenerator output from the directory-aligned master PNG.
  *
- * Source: ~/Downloads/bz-app-icon.png (or public/art/bz-app-icon-source.png)
+ * Source: public/art/bz-app-icon-source.png
  *
  * Generates the full asset set into public/:
  *   /favicon.ico                  — multi-res 16+32+48 ICO
@@ -25,30 +25,20 @@
  */
 
 import sharp from 'sharp';
-import { writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { writeFileSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 
-// 1. Source: prefer ~/Downloads (so user can iterate without re-copying)
-const downloadsPath = join(homedir(), 'Downloads', 'bz-app-icon.png');
-const stagedPath = 'public/art/bz-app-icon-source.png';
-let SOURCE;
-if (existsSync(downloadsPath)) {
-  copyFileSync(downloadsPath, stagedPath);
-  SOURCE = stagedPath;
-  console.log(`✓ Pulled fresh ${downloadsPath} → ${stagedPath}`);
-} else {
-  SOURCE = stagedPath;
-  console.log(`No ~/Downloads copy — using existing ${stagedPath}`);
-}
+const source = 'public/art/bz-app-icon-source.png';
+const master = readFileSync(source);
+const resize = size =>
+  size === 192
+    ? master
+    : sharp(master)
+        .resize(size, size, { kernel: sharp.kernel.lanczos3 })
+        .png({ compressionLevel: 9 })
+        .toBuffer();
 
-const master = await sharp(SOURCE)
-  .resize(1024, 1024, { fit: 'cover', kernel: sharp.kernel.lanczos3 })
-  .png({ compressionLevel: 9, quality: 95 })
-  .toBuffer();
-
-writeFileSync('public/art/bz-app-icon.png', master);
+writeFileSync('public/art/bz-app-icon.png', await resize(1024));
 console.log('✓ public/art/bz-app-icon.png (1024 master)');
 
 // 2. PNG sizes — root-level standard names + /art duplicates
@@ -58,19 +48,13 @@ const ANDROID_SIZES = [192, 512];
 const ART_SIZES = [16, 32, 96, 180, 192, 256, 384, 512];
 
 for (const size of FAVICON_ROOT_SIZES) {
-  const buf = await sharp(master)
-    .resize(size, size, { kernel: sharp.kernel.lanczos3 })
-    .png({ compressionLevel: 9 })
-    .toBuffer();
+  const buf = await resize(size);
   writeFileSync(`public/favicon-${size}x${size}.png`, buf);
 }
 console.log(`✓ /favicon-{${FAVICON_ROOT_SIZES.join(',')}}x{}.png`);
 
 for (const size of APPLE_SIZES) {
-  const buf = await sharp(master)
-    .resize(size, size, { kernel: sharp.kernel.lanczos3 })
-    .png({ compressionLevel: 9 })
-    .toBuffer();
+  const buf = await resize(size);
   writeFileSync(`public/apple-touch-icon-${size}x${size}.png`, buf);
 }
 // Default apple-touch-icon = 180×180
@@ -79,10 +63,7 @@ copyFileSync('public/apple-touch-icon-180x180.png', 'public/apple-touch-icon-pre
 console.log(`✓ /apple-touch-icon{-${APPLE_SIZES.join(',-')}}.png + default + precomposed`);
 
 for (const size of ANDROID_SIZES) {
-  const buf = await sharp(master)
-    .resize(size, size, { kernel: sharp.kernel.lanczos3 })
-    .png({ compressionLevel: 9 })
-    .toBuffer();
+  const buf = await resize(size);
   writeFileSync(`public/android-chrome-${size}x${size}.png`, buf);
 }
 console.log(`✓ /android-chrome-{${ANDROID_SIZES.join(',')}}x{}.png`);
@@ -90,11 +71,11 @@ console.log(`✓ /android-chrome-{${ANDROID_SIZES.join(',')}}x{}.png`);
 // 3. /art duplicates — used by manifest + cinematic surfaces
 mkdirSync('public/art', { recursive: true });
 for (const size of ART_SIZES) {
-  const buf = await sharp(master)
-    .resize(size, size, { kernel: sharp.kernel.lanczos3 })
-    .png({ compressionLevel: 9 })
-    .toBuffer();
+  const buf = await resize(size);
   writeFileSync(`public/art/bz-app-icon-${size}.png`, buf);
+  if ([16, 32, 192, 256, 384, 512].includes(size)) {
+    writeFileSync(`public/art/icon-${size}.png`, buf);
+  }
 }
 console.log(`✓ /art/bz-app-icon-{${ART_SIZES.join(',')}}.png`);
 
@@ -109,6 +90,7 @@ const maskable = await sharp(master)
     right: (1024 - maskInner) / 2,
     background: { r: 6, g: 6, b: 16, alpha: 1 }
   })
+  .flatten({ background: { r: 6, g: 6, b: 16 } })
   .png({ compressionLevel: 9 })
   .toBuffer();
 writeFileSync('public/art/bz-app-icon-maskable-1024.png', maskable);
@@ -122,30 +104,8 @@ const mstile = await sharp(master)
 writeFileSync('public/mstile-150x150.png', mstile);
 console.log('✓ /mstile-150x150.png');
 
-// 6. Multi-res favicon.ico via png-to-ico (installed in /tmp earlier)
-let icoOk = false;
-try {
-  // Use the bare node module from /tmp/node_modules so we don't need a
-  // local dep entry. png-to-ico builds 16+24+32+48+64 by default.
-  const pngToIcoMod = await import('file:///tmp/node_modules/png-to-ico/index.js');
-  const pngToIco = pngToIcoMod.default || pngToIcoMod;
-  const icoBuf = await pngToIco([
-    'public/favicon-16x16.png',
-    'public/favicon-32x32.png',
-    'public/favicon-48x48.png'
-  ]);
-  writeFileSync('public/favicon.ico', icoBuf);
-  console.log('✓ /favicon.ico (multi-res 16+32+48)');
-  icoOk = true;
-} catch (err) {
-  console.warn('⚠ png-to-ico failed, falling back to single 32px PNG-as-ICO:', err.message);
-}
-if (!icoOk) {
-  // Fallback: use the 32px PNG as the "ICO" (browsers tolerate PNG-as-ICO
-  // since IE11 era). Not multi-res but at least serves a fresh icon.
-  copyFileSync('public/favicon-32x32.png', 'public/favicon.ico');
-  console.log('✓ /favicon.ico (single 32×32 fallback)');
-}
+// 6. Multi-resolution ICO from the transparent source.
+execFileSync('magick', [source, '-define', 'icon:auto-resize=48,32,16', 'public/favicon.ico']);
 
 // 7. browserconfig.xml — Windows Pinned Tile metadata
 writeFileSync(
@@ -154,7 +114,7 @@ writeFileSync(
 <browserconfig>
   <msapplication>
     <tile>
-      <square150x150logo src="/mstile-150x150.png?v=4"/>
+      <square150x150logo src="/mstile-150x150.png?v=5"/>
       <TileColor>#060610</TileColor>
     </tile>
   </msapplication>
@@ -167,14 +127,13 @@ console.log('✓ /browserconfig.xml');
 //    as a base64 image since deriving a real silhouette would require
 //    OpenCV-style edge detection; modern Safari accepts color SVGs too.
 const masterB64 = master.toString('base64');
-writeFileSync(
-  'public/safari-pinned-tab.svg',
-  `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <image href="data:image/png;base64,${masterB64}" width="1024" height="1024"/>
+const iconSvg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <image href="data:image/png;base64,${masterB64}" width="192" height="192"/>
 </svg>
-`
-);
+`;
+writeFileSync('public/safari-pinned-tab.svg', iconSvg);
+writeFileSync('public/favicon.svg', iconSvg);
 console.log('✓ /safari-pinned-tab.svg');
 
-console.log('\nDone. Bump the ?v= cache-bust in index.html + site.webmanifest to v=4 to force refresh.');
+console.log('\nDone. Bump the ?v= cache-bust in index.html + site.webmanifest to v=5 to force refresh.');

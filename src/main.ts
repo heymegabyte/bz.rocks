@@ -19,9 +19,17 @@ import {
   NEXT_RELEASE
 } from './data';
 import { SUNO_META } from './suno-meta';
-import { TRACK_TAGS, getTrackTags } from './tags';
-import { CONTENT_PAGE_BY_SLUG, CONTENT_PAGES, MUSIC_NAVIGATION } from './content-pages';
-import { fmtTime, fmtClock, fmtHz, hzToNote } from './format';
+import { TRACK_TAGS, getTrackTags, tracksByTag } from './tags';
+import { CONTENT_PAGE_BY_SLUG, CONTENT_PAGES } from './content-pages';
+import {
+  isDownloaded,
+  downloadForOffline,
+  removeDownload,
+  listOfflineDownloads,
+  clearAllOffline,
+  downloadMany
+} from './offline-audio';
+import { fmtTime, fmtClock, fmtHz, fmtKeyCompact } from './format';
 import { TRACK_DURATIONS } from './durations';
 import type { Track, Album } from './types';
 import { cast } from './cast';
@@ -99,6 +107,14 @@ let lyricsClickBound = false;
 let currentAlbumFilter: string | null = null;
 let autoplayPromptTrack: Track | null = null;
 let shuffleOn = false;
+// AI Radio: on forward auto-advance (free play), flow to a vibe-SIMILAR track (via the
+// cached /api/similar engine) instead of catalog order — a cohesive, endless radio.
+// Opt-in, OFF by default (zero change to existing behavior), mutually exclusive w/ shuffle.
+let aiRadioOn = false;
+// An AI "play as a set" queue. While the current track is part of it, next/prev
+// walk THIS order; stepping outside it (playing any other track) auto-reverts
+// to catalog order. Set by playVibeSet(), never torn down explicitly.
+let customQueue: Track[] | null = null;
 let aiPlaylistExpanded = false;
 let searchOpen = false;
 let searchActiveIdx = 0;
@@ -131,6 +147,10 @@ let karaokeOverlayWordIdx = -2;
 let queuePanelOpen = false;
 let shortcutsOpen = false;
 let pendingDeeplinkSeek: number | null = null;
+// Set from a Cmd+K LYRIC-content search selection → play() seeks to the moment
+// that lyric is sung. Captured + cleared atomically at the top of play() so a
+// concurrent play() can never consume this one's target.
+let pendingLyricSeekQuery: string | null = null;
 let installPromptEvent: Event | null = null;
 let crossfadeEnabled = false;
 
@@ -147,7 +167,8 @@ const LS_KEYS = {
   crossfade: 'bz:crossfade',
   listenStats: 'bz:listenStats',
   statsCache: 'bz:statsCache',
-  aiExpanded: 'bz:aiExpanded'
+  aiExpanded: 'bz:aiExpanded',
+  aiRadio: 'bz:aiRadio'
 };
 
 interface LocalListenStat {
@@ -171,6 +192,7 @@ function loadPersisted() {
     if (l && (l === 'off' || l === 'one' || l === 'all')) loopMode = l;
     const s = localStorage.getItem(LS_KEYS.shuffle);
     if (s === '1') shuffleOn = true;
+    if (localStorage.getItem(LS_KEYS.aiRadio) === '1') aiRadioOn = true;
     if (localStorage.getItem(LS_KEYS.aiExpanded) === '1') aiPlaylistExpanded = true;
     const cf = localStorage.getItem(LS_KEYS.crossfade);
     if (cf === '1') crossfadeEnabled = true;
@@ -382,9 +404,13 @@ function aiPicks(limit = 5): AiPickScore[] {
     const ssr = (window as unknown as { __AEON_SSR?: unknown }).__AEON_SSR;
     const ssrIds = Array.isArray(ssr) ? ssr.map(String).filter(id => TRACK_BY_ID.has(id)) : [];
     const base = ssrIds.length ? ssrIds : TRACKS.map(t => t.id);
+    // Spread the fallback scores by rank so the displayed match-% DIFFERENTIATES
+    // (100, 95, 90…) instead of every pick rounding to 100 — the old 0.001 step
+    // left 0.999/0.998/… all rounding to 100, which read as broken on first paint.
+    // Real /api/stats scores replace these the moment client stats load.
     return base.slice(0, limit).map((id, i) => ({
       trackId: id,
-      score: 1 - i * 0.001,
+      score: Math.max(0.4, 1 - i * 0.05),
       parts: { global: 0, completion: 0, local: 0, shares: 0, recency: 0 }
     }));
   }
@@ -469,6 +495,7 @@ function refreshAiPlaylist() {
         <span class="ai-pick__title">${t.title}</span>
         <span class="ai-pick__album">${album?.name ?? 'bZ'}</span>
       </span>
+      <span class="trackrow__offline" role="img" aria-label="Available offline" title="Available offline">⬇</span>
       <span class="ai-pick__score" aria-hidden="true">${pct}</span>
     </button>`;
     })
@@ -663,7 +690,7 @@ function renderInlineNewsletter(source: string): string {
   return `
     <form class="nl-inline" data-nl-source="${safeSource}" novalidate>
       <input type="email" class="nl-inline__input" name="email" placeholder="email — first listen, every drop" autocomplete="email" required aria-label="Email for bZ drops" inputmode="email" spellcheck="false" autocapitalize="off" />
-      <button type="submit" class="nl-inline__submit" aria-label="Subscribe">
+      <button type="submit" class="nl-inline__submit" aria-label="Subscribe" disabled>
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
       </button>
       <button type="button" class="nl-inline__push" aria-label="Also enable push notifications" aria-pressed="false" title="Also push to my lock screen">
@@ -672,6 +699,30 @@ function renderInlineNewsletter(source: string): string {
       <span class="nl-inline__status" data-nl-status hidden></span>
     </form>`;
 }
+
+/** Shared email validity check — drives BOTH the live per-field affordance and
+ *  the submit guard so they can never disagree (matches the server's accept
+ *  rule in /api/subscribe). */
+function isValidEmail(s: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim());
+}
+
+/** Live validity affordance for a newsletter email input (per the zod-everywhere
+ *  mandate: validate on input, visible per-field state, gate submit). Valid →
+ *  accent + enabled submit; non-empty-but-invalid → red + aria-invalid + disabled
+ *  submit; empty → neutral + disabled submit. */
+function refreshNlValidity(input: HTMLInputElement): void {
+  const v = input.value.trim();
+  const valid = isValidEmail(v);
+  const invalid = v !== '' && !valid;
+  input.classList.toggle('nl-inline__input--valid', valid);
+  input.classList.toggle('nl-inline__input--invalid', invalid);
+  if (invalid) input.setAttribute('aria-invalid', 'true');
+  else input.removeAttribute('aria-invalid');
+  const submit = input.closest('.nl-inline')?.querySelector<HTMLButtonElement>('.nl-inline__submit');
+  if (submit) submit.disabled = !valid;
+}
+
 function albumPath(albumId: string) {
   return `/${albumId}`;
 }
@@ -700,7 +751,7 @@ function parseRouteFromUrl(pathname: string = location.pathname): RouteMatch {
   return null;
 }
 
-const SITE_ORIGIN = 'https://music.megabyte.space';
+const SITE_ORIGIN = 'https://bz.rocks';
 const DEFAULT_OG = `${SITE_ORIGIN}/og/album-desiiignare.jpg`;
 
 function setMeta(selector: string, attr: 'content' | 'href', value: string) {
@@ -846,6 +897,11 @@ const EMBED_DIMS: Record<EmbedSize, { w: string; h: number }> = {
   wide: { w: '100%', h: 220 }
 };
 let shareCurrent: ShareTarget | null = null;
+// Per-target memo + in-flight guard for the grounded AI share caption
+// (/api/sharecopy). Memoized so re-opening the dialog is instant; aborted when
+// the target changes so a stale caption never lands on the wrong share.
+const shareCopyCache = new Map<string, string>();
+let shareCaptionController: AbortController | null = null;
 // Embed surfaces always render at 'medium' (480×220) — single canonical
 // size per Brian's preference. Variable kept for legacy embedSnippet
 // signature compatibility but no UI surface flips it.
@@ -1040,72 +1096,129 @@ function refreshShareDialog() {
     const sep = baseUrl.includes('?') ? '&' : '?';
     return `${baseUrl}${sep}ref=share-${network}`;
   };
-  const text = `${t.title} — bZ`;
-  const longTextFor = (network: string) => `${t.title} — bZ. Listen: ${refUrl(network)}`;
+  const text0 = `${t.title} — bZ`;
+  const titleEnc = encodeURIComponent(text0); // stable short title (HN/Tumblr)
   const coverUrl = t.cover.startsWith('http') ? t.cover : `${SITE_ORIGIN}${t.cover}`;
-  const textEnc = encodeURIComponent(text);
 
-  // Wire each network's share-intent URL with per-network referral tag.
   const setHref = (id: string, href: string) => {
     const el = $('#' + id) as HTMLAnchorElement | null;
     if (el) el.href = href;
   };
-  setHref(
-    'shareXTwitter',
-    `https://twitter.com/intent/tweet?text=${textEnc}&url=${encodeURIComponent(refUrl('x'))}`
-  );
-  setHref(
-    'shareThreads',
-    `https://www.threads.net/intent/post?text=${encodeURIComponent(longTextFor('threads'))}`
-  );
-  setHref(
-    'shareBluesky',
-    `https://bsky.app/intent/compose?text=${encodeURIComponent(longTextFor('bluesky'))}`
-  );
-  // Mastodon "share via toot" routes to the user's home instance via toot.kytta.dev
-  // (canonical share-router that prompts for the user's instance, then forwards).
-  setHref('shareMastodon', `https://toot.kytta.dev/?text=${encodeURIComponent(longTextFor('mastodon'))}`);
-  setHref(
-    'shareFacebook',
-    `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(refUrl('facebook'))}`
-  );
-  setHref(
-    'shareLinkedIn',
-    `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(refUrl('linkedin'))}`
-  );
-  setHref(
-    'shareReddit',
-    `https://www.reddit.com/submit?url=${encodeURIComponent(refUrl('reddit'))}&title=${textEnc}`
-  );
-  setHref(
-    'shareHN',
-    `https://news.ycombinator.com/submitlink?u=${encodeURIComponent(refUrl('hn'))}&t=${textEnc}`
-  );
-  setHref(
-    'shareTelegram',
-    `https://t.me/share/url?url=${encodeURIComponent(refUrl('telegram'))}&text=${textEnc}`
-  );
-  setHref('shareWhatsApp', `https://wa.me/?text=${encodeURIComponent(longTextFor('whatsapp'))}`);
-  setHref('shareSignal', `https://signal.me/#${encodeURIComponent(refUrl('signal'))}`);
-  setHref('shareSMS', `sms:?&body=${encodeURIComponent(longTextFor('sms'))}`);
-  setHref(
-    'shareEmail',
-    `mailto:?subject=${encodeURIComponent(`bZ — ${t.title}`)}&body=${encodeURIComponent(`${t.title} — listen here:\n${refUrl('email')}`)}`
-  );
-  // 3 new networks (best recs): Pinterest (highly visual, music-friendly),
-  // Tumblr (cult-followings + reblogs), Pocket (read-later that converts).
-  setHref(
-    'sharePinterest',
-    `https://pinterest.com/pin/create/button/?url=${encodeURIComponent(refUrl('pinterest'))}&media=${encodeURIComponent(coverUrl)}&description=${textEnc}`
-  );
-  setHref(
-    'shareTumblr',
-    `https://www.tumblr.com/widgets/share/tool?canonicalUrl=${encodeURIComponent(refUrl('tumblr'))}&title=${textEnc}&caption=${encodeURIComponent(longTextFor('tumblr'))}`
-  );
-  setHref(
-    'sharePocket',
-    `https://getpocket.com/edit?url=${encodeURIComponent(refUrl('pocket'))}&title=${textEnc}`
-  );
+  // Wire every network's share-intent URL from one POST BODY — the catchy AI
+  // caption once it lands, the generic line until then — so every platform
+  // shares the same hook + the per-network referral tag. Re-runs whenever the
+  // caption changes (AI arrives, or the user edits the field). HN/Tumblr keep a
+  // clean, un-editorialized title; the caption rides their body field.
+  const applyShareText = (rawBody: string): void => {
+    const body = rawBody.trim() || text0;
+    const textEnc = encodeURIComponent(body);
+    const longTextFor = (network: string) => `${body} ${refUrl(network)}`;
+    setHref(
+      'shareXTwitter',
+      `https://twitter.com/intent/tweet?text=${textEnc}&url=${encodeURIComponent(refUrl('x'))}`
+    );
+    setHref(
+      'shareThreads',
+      `https://www.threads.net/intent/post?text=${encodeURIComponent(longTextFor('threads'))}`
+    );
+    setHref(
+      'shareBluesky',
+      `https://bsky.app/intent/compose?text=${encodeURIComponent(longTextFor('bluesky'))}`
+    );
+    // Mastodon "share via toot" routes to the user's home instance via toot.kytta.dev.
+    setHref('shareMastodon', `https://toot.kytta.dev/?text=${encodeURIComponent(longTextFor('mastodon'))}`);
+    setHref(
+      'shareFacebook',
+      `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(refUrl('facebook'))}`
+    );
+    setHref(
+      'shareLinkedIn',
+      `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(refUrl('linkedin'))}`
+    );
+    setHref(
+      'shareReddit',
+      `https://www.reddit.com/submit?url=${encodeURIComponent(refUrl('reddit'))}&title=${textEnc}`
+    );
+    setHref(
+      'shareHN',
+      `https://news.ycombinator.com/submitlink?u=${encodeURIComponent(refUrl('hn'))}&t=${titleEnc}`
+    );
+    setHref(
+      'shareTelegram',
+      `https://t.me/share/url?url=${encodeURIComponent(refUrl('telegram'))}&text=${textEnc}`
+    );
+    setHref('shareWhatsApp', `https://wa.me/?text=${encodeURIComponent(longTextFor('whatsapp'))}`);
+    setHref('shareSignal', `https://signal.me/#${encodeURIComponent(refUrl('signal'))}`);
+    setHref('shareSMS', `sms:?&body=${encodeURIComponent(longTextFor('sms'))}`);
+    setHref(
+      'shareEmail',
+      `mailto:?subject=${encodeURIComponent(`bZ — ${t.title}`)}&body=${encodeURIComponent(`${body}\n${refUrl('email')}`)}`
+    );
+    // Pinterest (visual, music-friendly), Tumblr (reblogs), Pocket (read-later).
+    setHref(
+      'sharePinterest',
+      `https://pinterest.com/pin/create/button/?url=${encodeURIComponent(refUrl('pinterest'))}&media=${encodeURIComponent(coverUrl)}&description=${textEnc}`
+    );
+    setHref(
+      'shareTumblr',
+      `https://www.tumblr.com/widgets/share/tool?canonicalUrl=${encodeURIComponent(refUrl('tumblr'))}&title=${titleEnc}&caption=${encodeURIComponent(longTextFor('tumblr'))}`
+    );
+    setHref(
+      'sharePocket',
+      `https://getpocket.com/edit?url=${encodeURIComponent(refUrl('pocket'))}&title=${textEnc}`
+    );
+  };
+
+  // Caption field: generic line immediately (so sharing always works), then the
+  // grounded AI caption layered on when it lands (/api/sharecopy — Workers AI,
+  // KV-cached, fail-soft). Editing the field re-wires every network's copy.
+  const captionEl = $('#shareCaption') as HTMLTextAreaElement | null;
+  const captionTag = $('#shareCaptionTag') as HTMLElement | null;
+  if (captionEl) captionEl.value = text0;
+  if (captionTag) captionTag.hidden = true;
+  applyShareText(text0);
+  if (captionEl && captionEl.dataset.wired !== '1') {
+    captionEl.dataset.wired = '1';
+    captionEl.addEventListener('input', () => applyShareText(captionEl.value));
+  }
+
+  // Apply the AI caption only if the dialog still shows THIS target and the user
+  // hasn't typed their own — never clobber an edit, never land on the wrong song.
+  const memoKey = `${t.kind}:${t.id}`;
+  const applyAiCaption = (cap: string): void => {
+    if (!cap) return;
+    if (!(shareCurrent && shareCurrent.id === t.id && shareCurrent.kind === t.kind)) return;
+    if (captionEl) {
+      const cur = captionEl.value.trim();
+      if (cur && cur !== text0) return; // user edited — leave it
+      captionEl.value = cap;
+    }
+    if (captionTag) captionTag.hidden = false;
+    applyShareText(cap);
+  };
+  const memoed = shareCopyCache.get(memoKey);
+  if (memoed) {
+    applyAiCaption(memoed);
+  } else {
+    if (shareCaptionController) shareCaptionController.abort();
+    const controller = new AbortController();
+    shareCaptionController = controller;
+    void (async () => {
+      try {
+        const r = await fetch(`/api/sharecopy?${t.kind}=${encodeURIComponent(t.id)}`, {
+          signal: controller.signal
+        });
+        const d = (await r.json()) as { caption?: string | null };
+        const cap = (d.caption || '').trim();
+        if (cap) {
+          shareCopyCache.set(memoKey, cap);
+          applyAiCaption(cap);
+        }
+      } catch {
+        /* fail-soft — the generic caption stands */
+      }
+    })();
+  }
 
   // Link preview = the actual og:image for this track/album. What the
   // recipient sees in their feed when the link unfurls.
@@ -1199,76 +1312,77 @@ function setupShell(root: HTMLElement) {
         <span class="topbar__title-mute">now playing —</span>
         <span class="topbar__title-text" id="npChrome">press play</span>
       </div>
-      <!-- Story-mode chip rail. Replaces the normal topbar nav when the
-           Story button is engaged. Page chips for direct navigation; click
-           the ✕ to exit story-mode and restore the normal topbar. -->
-      <nav class="topbar__story-nav" id="topbarStoryNav" aria-label="Story pages" hidden>
-        <!-- Mobile (≤768px): single trigger that opens the dropdown sheet
-             below. Desktop (>768px): chip rail is the nav. CSS toggles
-             which one is visible. -->
-        <button id="btnStoryNavMobile" class="topbar__story-mobile-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="topbarStoryNavSheet">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          <span id="topbarStoryNavMobileLabel">Story</span>
-          <svg class="topbar__story-mobile-caret" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
-        </button>
-        <a href="/" class="topbar__story-home" id="btnStoryHome" data-story-home aria-label="Back to home">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12 12 4l9 8"/><path d="M5 10v10h14V10"/></svg>
-          <span>Home</span>
-        </a>
-        <div class="topbar__story-nav-chips" id="topbarStoryNavChips"></div>
-        <div class="topbar__story-sheet" id="topbarStoryNavSheet" role="menu" aria-labelledby="btnStoryNavMobile" hidden></div>
-        <button id="btnStoryNavClose" class="topbar__story-nav-close" type="button" aria-label="Exit story mode">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-        </button>
-      </nav>
       <nav class="topbar__nav" id="topbarMainNav" aria-label="Site">
-        <button id="btnSearch" class="topbar__search" type="button" aria-label="Search tracks (⌘/)">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <span>Search</span>
-          <kbd>⌘/</kbd>
+        <button id="btnSearch" class="topbar__search" type="button" aria-label="Search tracks (⌘/)" title="Search tracks (Command+/)">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.75" cy="10.75" r="7.25"/><path d="m16.2 16.2 4.3 4.3"/></svg>
         </button>
         <button id="btnLyricsOverlay" class="topbar__lyrics" type="button" aria-label="Toggle live lyrics overlay (⇧L)" aria-pressed="false" title="Live lyrics overlay (Shift+L)">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-          <span>Lyrics</span>
-          <kbd>⇧L</kbd>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5.5L20 3v12.5"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="15.5" r="3"/></svg>
         </button>
         <a id="btnSpotifyFollow" class="topbar__spotify" href="${SPOTIFY_ARTIST_URL}" target="_blank" rel="noopener noreferrer" aria-label="Follow bZ on Spotify" title="Follow on Spotify">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.59 14.41a.7.7 0 0 1-.96.23c-2.63-1.61-5.94-1.97-9.84-1.08a.7.7 0 0 1-.31-1.36c4.27-.97 7.94-.56 10.88 1.25.33.2.43.65.23.96zm1.23-2.74a.87.87 0 0 1-1.2.29c-3.01-1.85-7.6-2.39-11.16-1.31a.87.87 0 0 1-.51-1.66c4.07-1.24 9.13-.64 12.59 1.48.41.25.54.79.28 1.2zm.1-2.86c-3.61-2.14-9.57-2.34-13.02-1.29a1.05 1.05 0 1 1-.61-2.01c3.96-1.2 10.55-.97 14.7 1.49a1.05 1.05 0 1 1-1.07 1.81z"/></svg>
-          <span>Follow</span>
-          <span class="topbar__spotify-count" id="spotifyFollowerCount" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.59 14.41a.7.7 0 0 1-.96.23c-2.63-1.61-5.94-1.97-9.84-1.08a.7.7 0 0 1-.31-1.36c4.27-.97 7.94-.56 10.88 1.25.33.2.43.65.23.96zm1.23-2.74a.87.87 0 0 1-1.2.29c-3.01-1.85-7.6-2.39-11.16-1.31a.87.87 0 0 1-.51-1.66c4.07-1.24 9.13-.64 12.59 1.48.41.25.54.79.28 1.2zm.1-2.86c-3.61-2.14-9.57-2.34-13.02-1.29a1.05 1.05 0 1 1-.61-2.01c3.96-1.2 10.55-.97 14.7 1.49a1.05 1.05 0 1 1-1.07 1.81z"/></svg>
         </a>
         <div class="topbar__menu" data-topbar-menu>
           <button id="btnPagesMenu" class="topbar__menu-trigger" type="button"
-                  aria-haspopup="menu" aria-expanded="false" aria-controls="topbarPagesMenu">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-            <span>Story</span>
-            <svg class="topbar__menu-caret" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
+                  aria-haspopup="dialog" aria-expanded="false" aria-controls="topbarPagesMenu" aria-label="Browse every page" title="Browse every page">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <span>Browse</span>
           </button>
-          <div id="topbarPagesMenu" class="topbar__menu-list" role="menu" aria-label="Story pages" hidden>
-            <a href="/about" data-content-page="about" role="menuitem">
-              <strong>About</strong>
-              <span>Bio · theology · process · support · connect</span>
-            </a>
-            <a href="/credits" data-content-page="credits" role="menuitem">
+          <div id="topbarPagesMenu" class="topbar__menu-list topbar__mega" role="dialog" aria-modal="false" aria-label="Browse bz.rocks" hidden>
+            <div class="topbar__mega-head">
+              <span>Browse the world of bZ</span>
+              <strong>Music, meaning, process, and every way in.</strong>
+              <button id="btnMegaClose" class="topbar__mega-close" type="button" aria-label="Close Browse menu">×</button>
+            </div>
+            <section class="topbar__mega-group topbar__mega-explore" aria-labelledby="megaExplore"><h2 id="megaExplore">Listen &amp; explore</h2>
+            <div class="topbar__mega-links">
+            <a href="/" role="menuitem" data-mega-image="/art/screenshot-wide.png" data-mega-kicker="Start here" data-mega-title="The music-first experience"><strong>Home</strong><span>Enter the player</span></a>
+            <a href="/credits" data-content-page="credits" role="menuitem" data-mega-image="/art/cover-panda-desiiignare-v2.jpg" data-mega-kicker="Track library" data-mega-title="Every song, credit, BPM, key, and production source">
               <strong>Tracks</strong>
               <span>Per-track Suno DNA + BPM/key sources</span>
             </a>
-            <a href="/press" data-content-page="press" role="menuitem">
-              <strong>Press</strong>
-              <span>Bio · covers · brand voice · booking</span>
+            <a href="/links" data-content-page="links" role="menuitem" data-mega-image="/art/cover-signals.jpg" data-mega-kicker="Listen everywhere" data-mega-title="Every album and every streaming platform in one place">
+              <strong>Listen Everywhere</strong>
+              <span>Every album · every platform · one page</span>
             </a>
-            <a href="/merch" data-content-page="merch" role="menuitem">
-              <strong>Merch</strong>
-              <span>FREE SATAN apparel suite</span>
+            <a href="/downloads" data-content-page="downloads" role="menuitem" data-mega-image="/art/cover-little-lanterns.jpg" data-mega-kicker="Your library" data-mega-title="Take the music offline and manage saved tracks">
+              <strong>Your Downloads</strong>
+              <span>Offline library — manage saved tracks</span>
             </a>
-            <a id="lnkAppeal" href="/ashton/" role="menuitem">
+            </div></section>
+            <section class="topbar__mega-group topbar__mega-story" aria-labelledby="megaStory"><h2 id="megaStory">Story &amp; impact</h2><div class="topbar__mega-links">
+            <a href="/about" data-content-page="about" role="menuitem" data-mega-image="/art/brian-zalewski.png" data-mega-kicker="Artist &amp; mission" data-mega-title="The human, theology, process, and purpose behind bZ"><strong>About</strong><span>Bio · theology · process · support</span></a>
+            <a href="/world" data-content-page="world" role="menuitem" data-mega-image="/art/cover-galactic-gospel.jpg" data-mega-kicker="The world of bZ" data-mega-title="Lore, chapters, and recurring ideas across the catalog"><strong>World</strong><span>Lore · chapters · recurring motifs</span></a>
+            <a href="/press" data-content-page="press" role="menuitem" data-mega-image="/art/og-card.jpg" data-mega-kicker="Press room" data-mega-title="Artwork, story, brand voice, booking, and media resources"><strong>Press</strong><span>Media kit · booking · brand assets</span></a>
+            <a href="/merch" data-content-page="merch" role="menuitem" data-mega-image="/art/middle-finger.jpg" data-mega-kicker="Wear the signal" data-mega-title="The FREE SATAN apparel collection"><strong>Merch</strong><span>FREE SATAN apparel suite</span></a>
+            <a href="/word" data-content-page="word" role="menuitem" data-mega-image="/art/light-in-bathroom.jpg" data-mega-kicker="Today's word" data-mega-title="A daily reflection drawn from the catalog"><strong>Today's Word</strong><span>Daily wisdom from the catalog</span></a>
+            <a id="lnkAppeal" href="/ashton/" role="menuitem" data-mega-image="/art/unnamed.jpg" data-mega-kicker="Open letter" data-mega-title="The appeal to Ashton Kutcher and Mila Kunis">
               <strong>Appeal</strong>
               <span>Open letter to Ashton + Mila</span>
             </a>
-            <a href="https://mission.megabyte.space" target="_blank" rel="noopener noreferrer" role="menuitem">
-              <strong>Mission ↗</strong>
+            <a href="https://mission.megabyte.space" target="_blank" rel="noopener noreferrer" role="menuitem" data-mega-image="/art/megabyte-share.jpg" data-mega-kicker="Beyond the music" data-mega-title="The wider Megabyte mission and what comes next">
+              <strong>Mission</strong>
               <span>What bZ is building + why</span>
             </a>
+            </div></section>
+            <section class="topbar__mega-group topbar__mega-journal" aria-labelledby="megaJournal"><h2 id="megaJournal">Journal</h2><div class="topbar__mega-links">
+              <a href="/blog" data-content-page="blog" role="menuitem" data-mega-image="/art/cover-reckless-grace.jpg" data-mega-kicker="Journal" data-mega-title="Ideas, impact, and process behind the music"><strong>All stories</strong><span>Open the journal</span></a>
+              <a href="/blog/reckless-grace-humanitarianism" data-content-page="blog/reckless-grace-humanitarianism" role="menuitem" data-mega-image="/art/cover-reckless-grace.jpg" data-mega-kicker="Impact · 7 min" data-mega-title="Reckless Grace: Mercy Without Borders"><strong>Mercy Without Borders</strong><span>Why nobody belongs beneath us</span></a>
+              <a href="/blog/songs-built-in-conversation" data-content-page="blog/songs-built-in-conversation" role="menuitem" data-mega-image="/art/cover-signals.jpg" data-mega-kicker="Studio · 8 min" data-mega-title="Songs Built in Conversation"><strong>Inside the process</strong><span>ChatGPT, Suno, and human taste</span></a>
+              <a href="/blog/press-release-wake-up-alice" data-content-page="blog/press-release-wake-up-alice" role="menuitem" data-mega-image="/art/cover-wake-up-alice.jpg" data-mega-kicker="Press · For Immediate Release" data-mega-title="bZ releases Wake Up, Alice"><strong>Press release</strong><span>Wake Up, Alice — for immediate release</span></a>
+            </div>
+            </section>
+            <figure class="topbar__mega-preview" aria-live="polite">
+              <img id="megaPreviewImage" src="/art/screenshot-wide.png" alt="bZ music player and visual universe" decoding="async" />
+              <figcaption><small id="megaPreviewKicker">Start here</small><strong id="megaPreviewTitle">The music-first experience</strong><span>Preview the destination</span></figcaption>
+            </figure>
+            <nav class="topbar__mega-utility" aria-label="Site information">
+              <span>More</span>
+              <a href="/stats" role="menuitem" data-mega-image="/art/alien-hallucination.jpg" data-mega-kicker="Live data" data-mega-title="Listening stats and the catalog by the numbers">Stats</a>
+              <a href="/privacy" data-content-page="privacy" role="menuitem" data-mega-image="/art/bz-app-icon.png" data-mega-kicker="Your data" data-mega-title="The plain-language bZ privacy policy">Privacy</a>
+              <a href="/terms" data-content-page="terms" role="menuitem" data-mega-image="/art/bz-app-icon.png" data-mega-kicker="The terms" data-mega-title="Clear terms for using bz.rocks">Terms</a>
+              <a href="/feed.xml" role="menuitem" target="_blank" rel="alternate noopener" data-mega-image="/art/cover-signals.jpg" data-mega-kicker="Stay connected" data-mega-title="Follow new releases and journal stories by RSS">RSS</a>
+            </nav>
           </div>
         </div>
       </nav>
@@ -1283,6 +1397,10 @@ function setupShell(root: HTMLElement) {
             <a href="/credits" data-content-page="credits">Tracks</a>
             <a href="/press" data-content-page="press">Press</a>
             <a href="/merch" data-content-page="merch">Merch</a>
+            <a href="/world" data-content-page="world">World</a>
+            <a href="/word" data-content-page="word">Word</a>
+            <a href="/links" data-content-page="links">Listen</a>
+            <a href="/downloads" data-content-page="downloads">Offline</a>
             <a href="/ashton/">Appeal</a>
             <a href="/stats" title="Live listening stats — by the numbers">Stats</a>
             <a href="/privacy" data-content-page="privacy">Privacy</a>
@@ -1374,6 +1492,9 @@ function setupShell(root: HTMLElement) {
         <button id="btnShuffle" class="round transport__shuffle" type="button" aria-label="Shuffle" title="Shuffle (S)">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
         </button>
+        <button id="btnAiRadio" class="round transport__airadio" type="button" aria-label="AI Radio — auto-flow to similar tracks" title="AI Radio — flow to similar tracks (A)" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.7 5.7a9 9 0 0 0 0 12.6M18.3 5.7a9 9 0 0 1 0 12.6"/></svg>
+        </button>
         <button id="btnPrev" class="round" type="button" aria-label="Previous track">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
         </button>
@@ -1417,7 +1538,7 @@ function setupShell(root: HTMLElement) {
             <span class="transport__cast-text">Cast</span>
             <span id="btnCastLabel" class="transport__cast-device" hidden></span>
           </button>
-          <google-cast-launcher id="castLauncher" aria-label="Cast to a device" tabindex="-1" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;cursor:pointer;"></google-cast-launcher>
+          <google-cast-launcher id="castLauncher" aria-hidden="true" tabindex="-1" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;cursor:pointer;"></google-cast-launcher>
         </span>
         <button id="btnAirplay" class="link-btn link-btn--icon transport__airplay" type="button" aria-label="AirPlay" title="AirPlay (Safari/macOS)" hidden>
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h-1a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-1"/><polygon points="12 15 17 21 7 21 12 15"/></svg>
@@ -1441,9 +1562,8 @@ function setupShell(root: HTMLElement) {
          Music keeps playing across page-to-page navigation. -->
     <dialog class="contentpage" id="contentpage" aria-labelledby="contentpageTitle">
       <button class="contentpage__close" id="contentpageClose" type="button" aria-label="Close">✕</button>
-      <!-- The page-switcher nav lives in the TOPBAR (#topbarStoryNav) while
-           a content page is open, so the dialog body has no in-dialog nav.
-           The dialog itself is the scroll container — scrollbar sits at the
+      <!-- Page discovery stays in the persistent Browse mega menu. The
+           dialog itself is the scroll container — scrollbar sits at the
            far right of the viewport. Title + body live inside a single
            centered 720px column so they scroll together like a real page. -->
       <!-- Reading-progress hairline pinned to the top edge of the dialog.
@@ -1460,10 +1580,6 @@ function setupShell(root: HTMLElement) {
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
               <span>Share</span>
             </button>
-            <a class="contentpage__share contentpage__share--print" href="javascript:window.print()" aria-label="Print this page">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-              <span>Print</span>
-            </a>
           </div>
         </header>
         <!-- Floating right-rail TOC, populated from <h3> divider headings
@@ -1502,6 +1618,21 @@ function setupShell(root: HTMLElement) {
           </div>
           <div class="share__preview-frame" id="sharePreviewFrame">
             <img class="share__preview-img" id="sharePreviewImg" alt="" loading="lazy" />
+          </div>
+        </section>
+
+        <section class="share__section">
+          <label class="share__label" for="shareCaption"
+            >Caption <span class="share__ai-tag" id="shareCaptionTag" hidden>✦ AI</span></label
+          >
+          <div class="share__row share__row--caption">
+            <textarea
+              class="share__input share__caption"
+              id="shareCaption"
+              rows="2"
+              aria-label="Share caption — editable; used across every network"
+            ></textarea>
+            <button class="share__act" id="shareCopyCaption" type="button">Copy</button>
           </div>
         </section>
 
@@ -1621,10 +1752,10 @@ function setupShell(root: HTMLElement) {
       <div class="cmdk__dialog">
         <div class="cmdk__head">
           <svg class="cmdk__icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input class="cmdk__input" id="cmdkInput" type="search" placeholder="Search tracks…" autocomplete="off" spellcheck="false" aria-label="Search tracks" aria-controls="cmdkResults" aria-autocomplete="list" />
+          <input class="cmdk__input" id="cmdkInput" type="search" placeholder="Search a title, lyric, or vibe…" autocomplete="off" spellcheck="false" aria-label="Search by title, lyric, or vibe" aria-controls="cmdkListbox" aria-autocomplete="list" />
           <kbd class="cmdk__kbd">Esc</kbd>
         </div>
-        <div class="cmdk__results" id="cmdkResults" role="listbox" aria-label="Search results"></div>
+        <div class="cmdk__results" id="cmdkResults" tabindex="0"></div>
         <p class="cmdk__empty" id="cmdkEmpty" hidden>No tracks found</p>
         <footer class="cmdk__footer">
           <kbd class="cmdk__kbd">↑↓</kbd> navigate &nbsp;
@@ -1691,10 +1822,42 @@ function setupShell(root: HTMLElement) {
         <!-- Wisdom: track tagline / artist note -->
         <blockquote class="np-panel__wisdom" id="npPanelWisdom">Play a track to see its wisdom.</blockquote>
 
+        <!-- Polite SR live region: announces when the async AI reads (liner/meaning/
+             wisdom) load, so screen-reader users learn the insights arrived (WCAG 2.1
+             SC 4.1.3). sr-only (clip, NOT display:none) so it stays in the a11y tree. -->
+        <p id="npPanelAiStatus" class="np-panel__sr-status" role="status" aria-live="polite"></p>
+
+        <!-- AI "how this song lives its wisdom" — one grounded line tying the law/scripture to the song. -->
+        <div class="np-panel__wisdom-how" id="npPanelWisdomHow" hidden>
+          <span class="np-panel__liner-eyebrow">How this song lives it <em>· AI</em></span>
+          <p class="np-panel__wisdom-how-body" id="npPanelWisdomHowBody"></p>
+        </div>
+
         <!-- AI "story behind the song" liner note — lazily fetched per track. -->
         <div class="np-panel__liner" id="npPanelLiner" hidden>
           <span class="np-panel__liner-eyebrow">Story behind the song <em>· AI</em></span>
           <p class="np-panel__liner-body" id="npPanelLinerBody"></p>
+        </div>
+
+        <!-- AI lyric deep-dive — 3 grounded interpretive beats, lazily fetched. -->
+        <div class="np-panel__meaning" id="npPanelMeaning" hidden>
+          <span class="np-panel__liner-eyebrow">What it's really saying <em>· AI</em></span>
+          <ul class="np-panel__meaning-list" id="npPanelMeaningBody"></ul>
+        </div>
+
+        <!-- AI segue — the next track + a grounded one-line "why it flows". -->
+        <div class="np-panel__segue" id="npPanelSegue" hidden>
+          <span class="np-panel__liner-eyebrow" id="npPanelSegueEyebrow">Up next <em>· AI</em></span>
+          <button class="np-panel__segue-btn" id="npPanelSegueBtn" type="button" aria-label="Play the next track">
+            <span class="np-panel__segue-title" id="npPanelSegueTitle"></span>
+            <span class="np-panel__segue-why" id="npPanelSegueWhy"></span>
+          </button>
+        </div>
+
+        <!-- AI "more like this" — 3 grounded similar tracks as tappable chips. -->
+        <div class="np-panel__similar" id="npPanelSimilar" hidden>
+          <span class="np-panel__liner-eyebrow">More like this <em>· AI</em></span>
+          <div class="np-panel__similar-chips" id="npPanelSimilarChips" role="group" aria-label="Similar tracks"></div>
         </div>
 
         <!-- Live lyric preview: previous + active + next line. Mirrors the
@@ -1779,6 +1942,10 @@ function setupShell(root: HTMLElement) {
 
     <!-- Wisdom toast -->
     <div class="wisdom-toast" id="wisdomToast" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div class="net-banner" id="netBanner" role="status" aria-live="polite" hidden>
+      <span class="net-banner__dot" aria-hidden="true"></span>
+      <span class="net-banner__text" id="netBannerText"></span>
+    </div>
 
     <!-- More menu -->
     <div class="more-menu" id="moreMenu" role="menu" aria-label="Player options" hidden>
@@ -1820,6 +1987,10 @@ function setupShell(root: HTMLElement) {
       <button class="more-menu__item" data-action="smart-link" type="button" role="menuitem">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
         <span>Smart link · all platforms</span>
+      </button>
+      <button class="more-menu__item" data-action="offline-download" id="btnOffline" type="button" role="menuitem">
+        <svg id="offlineIcon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span id="offlineLabel">Download for offline</span>
       </button>
       <div class="more-menu__item more-menu__item--newsletter" role="menuitem" aria-label="Subscribe to bZ drops">
         ${renderInlineNewsletter('more-menu')}
@@ -1869,7 +2040,11 @@ function setupShell(root: HTMLElement) {
           <h3 class="lyrics-fs__title" id="lyricsFsTitle">—</h3>
         </div>
       </div>
-      <div class="lyrics-fs__inner" id="lyricsFsInner"></div>
+      <details class="lyrics-fs__meaning" id="lyricsFsMeaning" hidden>
+        <summary class="lyrics-fs__meaning-sum">✦ What it's really saying</summary>
+        <ul class="lyrics-fs__meaning-list" id="lyricsFsMeaningBody"></ul>
+      </details>
+      <div class="lyrics-fs__inner" id="lyricsFsInner" tabindex="0" role="region" aria-label="Lyrics"></div>
     </div>
 
     <!-- Queue / recents / top / AI / moods / albums panel -->
@@ -1919,6 +2094,7 @@ function setupShell(root: HTMLElement) {
         <div><kbd>↑</kbd> <kbd>↓</kbd><span>Volume up / down</span></div>
         <div><kbd>M</kbd><span>Mute toggle</span></div>
         <div><kbd>S</kbd><span>Shuffle</span></div>
+        <div><kbd>A</kbd><span>AI Radio</span></div>
         <div><kbd>R</kbd><span>Loop mode</span></div>
         <div><kbd>L</kbd> <kbd>F</kbd><span>Full-screen lyrics</span></div>
         <div><kbd>V</kbd><span>Visualizer mode</span></div>
@@ -2139,6 +2315,11 @@ function setupShell(root: HTMLElement) {
       </div>
     </dialog>
   `;
+  // Hoist the overlay out of the blurred topbar. Backdrop-filter establishes a
+  // fixed-position containing block; keeping the sheet inside it clipped and
+  // offset the mobile viewport. The trigger remains in the one global navbar.
+  const browseOverlay = root.querySelector<HTMLElement>('#topbarPagesMenu');
+  if (browseOverlay) document.body.appendChild(browseOverlay);
 }
 
 function mandalaSVG(): string {
@@ -2264,6 +2445,70 @@ function renderListenOn(album: Album): string {
   return `<div class="album__platforms" role="group" aria-label="Listen on">${preSaveChip}${chips}</div>`;
 }
 
+// ── AI "about this drop" album essay ─────────────────────────────────────────
+// A grounded 2-3 sentence read on each album, lazily fetched per album card as
+// it scrolls into view (so a cold first load never fires 15 generations at
+// once) from /api/album-essay, memoized, fail-soft. KV-cached server-side.
+const albumEssayCache = new Map<string, string>();
+let albumEssayObserver: IntersectionObserver | null = null;
+function loadAlbumEssay(el: HTMLElement, albumId: string): void {
+  const body = el.querySelector('.album__drop-body') as HTMLElement | null;
+  const toggle = el.querySelector('.album__drop-toggle') as HTMLButtonElement | null;
+  if (!body) return;
+  // Reveal the essay collapsed (2-line clamp via CSS); show the "Read more"
+  // toggle ONLY when the clamped text actually overflows.
+  const reveal = (essay: string): void => {
+    if (!essay) return;
+    body.textContent = essay;
+    el.hidden = false;
+    el.classList.remove('album__drop--expanded');
+    if (toggle) {
+      toggle.textContent = 'Read more';
+      toggle.setAttribute('aria-expanded', 'false');
+      requestAnimationFrame(() => {
+        toggle.hidden = body.scrollHeight <= body.clientHeight + 2;
+      });
+    }
+  };
+  const memo = albumEssayCache.get(albumId);
+  if (memo !== undefined) {
+    if (memo) reveal(memo);
+    return;
+  }
+  albumEssayCache.set(albumId, ''); // in-flight guard; the real value overwrites
+  void (async () => {
+    try {
+      const r = await fetch(`/api/album-essay?album=${encodeURIComponent(albumId)}`);
+      const d = (await r.json()) as { essay?: string | null };
+      const essay = (d.essay || '').trim();
+      albumEssayCache.set(albumId, essay);
+      reveal(essay);
+    } catch {
+      /* fail-soft — the album card simply shows no essay */
+    }
+  })();
+}
+function observeAlbumEssays(host: HTMLElement): void {
+  albumEssayObserver?.disconnect();
+  albumEssayObserver = new IntersectionObserver(
+    (entries, obs) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const card = entry.target as HTMLElement;
+        const drop = card.querySelector<HTMLElement>('.album__drop[data-album-essay]');
+        const albumId = drop?.dataset.albumEssay;
+        if (drop && albumId) loadAlbumEssay(drop, albumId);
+        obs.unobserve(card);
+      }
+    },
+    { rootMargin: '200px' }
+  );
+  // Observe the always-visible album CARD, not the drop: the `.album__drop`
+  // starts `hidden` (display:none), and IntersectionObserver never fires for a
+  // display:none target — so watch the card and reveal its drop on essay load.
+  host.querySelectorAll<HTMLElement>('.album[data-album]').forEach(el => albumEssayObserver!.observe(el));
+}
+
 function renderAlbums(host: HTMLElement) {
   // The scrollable ancestor is now `.rail` (the foot rides the bottom of the
   // scroll flow), not `#albums` itself — preserve the rail's scroll across
@@ -2321,6 +2566,11 @@ function renderAlbums(host: HTMLElement) {
             ${renderListenOn(album)}
           </div>
         </header>
+        <div class="album__drop" data-album-essay="${album.id}" hidden>
+          <span class="album__drop-eyebrow">About this drop <em>· AI</em></span>
+          <p class="album__drop-body"></p>
+          <button class="album__drop-toggle" type="button" aria-expanded="false" hidden>Read more</button>
+        </div>
         <ol class="album__tracks" role="list">
           ${tracks
             .map((t, idx) => {
@@ -2332,6 +2582,7 @@ function renderAlbums(host: HTMLElement) {
                 <span class="trackrow__title">${t.title}</span>
                 <span class="trackrow__vibe">${t.vibe}</span>
                 <span class="trackrow__stats" aria-label="${plays} plays">
+                  <span class="trackrow__offline" role="img" aria-label="Available offline" title="Available offline">⬇</span>
                   <span class="trackrow__plays" data-plays="${t.id}"${plays === 0 ? ' hidden' : ''}>
                     <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
                     <span data-plays-num="${t.id}">${plays}</span>
@@ -2367,6 +2618,7 @@ function renderAlbums(host: HTMLElement) {
     bindAiPlaylist();
     refreshAiPlaylist();
   }
+  observeAlbumEssays(host);
 }
 
 // Batch-hydrate Spotify badges across every track row after render.
@@ -2399,13 +2651,51 @@ async function hydrateTrackRowSpotifyBadges(root: HTMLElement | Document = docum
 
 type TagChip = { kind: 'mood' | 'theme' | 'genre' | 'place' | 'tempo' | 'energy'; label: string };
 
+// How many tracks carry each tag — memoized once. Mirrors the namespaces
+// `tracksByTag` scans so the count equals what an "explore" tap would return.
+let tagFreqMap: Map<string, number> | null = null;
+function tagCount(label: string): number {
+  if (!tagFreqMap) {
+    tagFreqMap = new Map();
+    for (const t of TRACK_TAGS.values())
+      for (const x of [...t.moods, ...t.themes, ...t.places, ...t.genres, ...t.contains])
+        tagFreqMap.set(x, (tagFreqMap.get(x) ?? 0) + 1);
+  }
+  return tagFreqMap.get(label) ?? 0;
+}
+// A tag is worth EXPLORING only if it's SELECTIVE — a near-universal tag (e.g.
+// "sacred" on 92% of a gospel catalog) would return ~everything, so tapping it
+// reads as a no-op; a singleton would return only this track. Keep 2..~45%.
+function tagExplorable(label: string): boolean {
+  const c = tagCount(label);
+  return c >= 2 && c <= TRACKS.length * 0.45;
+}
+
 function topTagsFor(tags: ReturnType<typeof getTrackTags>, max = 5): TagChip[] {
   if (!tags) return [];
-  const chips: TagChip[] = [];
-  tags.moods.slice(0, 2).forEach(m => chips.push({ kind: 'mood', label: m }));
-  tags.genres.slice(0, 1).forEach(g => chips.push({ kind: 'genre', label: g }));
-  tags.themes.slice(0, 1).forEach(t => chips.push({ kind: 'theme', label: t }));
-  tags.places.slice(0, 1).forEach(p => chips.push({ kind: 'place', label: p }));
+  // Prefer DISTINCTIVE tags: a tag ~every track shares says nothing about THIS
+  // one (and makes a useless filter); a rarer one characterizes it (TF-IDF
+  // intuition). Pool the 4 display namespaces, dedupe, and rank SELECTIVE
+  // (explorable) tags first, rarest-first within — so chips read as
+  // this-track-specific AND lead with the ones worth tapping; near-universal
+  // identity tags (gospel/sacred) trail as inert context. The old first-2-moods
+  // +first-of-each buried the distinctive tags → 66/168 tracks showed 0
+  // explorable chip (the explore affordance was invisible on 39% of the catalog).
+  const seen = new Set<string>();
+  const chips: TagChip[] = [
+    ...tags.moods.map(label => ({ kind: 'mood' as const, label })),
+    ...tags.genres.map(label => ({ kind: 'genre' as const, label })),
+    ...tags.themes.map(label => ({ kind: 'theme' as const, label })),
+    ...tags.places.map(label => ({ kind: 'place' as const, label }))
+  ]
+    .filter(x => x.label && !seen.has(x.label) && seen.add(x.label))
+    .sort(
+      (a, b) =>
+        (tagExplorable(b.label) ? 1 : 0) - (tagExplorable(a.label) ? 1 : 0) ||
+        tagCount(a.label) - tagCount(b.label)
+    )
+    .slice(0, max)
+    .map(({ kind, label }) => ({ kind, label }));
   if (chips.length < max) chips.push({ kind: 'energy', label: tags.energy });
   if (chips.length < max) chips.push({ kind: 'tempo', label: `${tags.identifiers.bpmHint} bpm` });
   return chips.slice(0, max);
@@ -2430,11 +2720,24 @@ function renderNowPlaying(track: Track | null) {
   const npChrome = $('#npChrome');
   if (heroAlbum) heroAlbum.textContent = (album?.name || 'bZ · Cyan Flag').toUpperCase();
   if (heroTitle) {
-    heroTitle.textContent = track
+    const heroText = track
       ? track.title.toUpperCase()
       : filteredAlbum
         ? filteredAlbum.name.toUpperCase()
         : 'PRESS PLAY';
+    heroTitle.textContent = heroText;
+    // Fit long titles to the 2-line hero without a mid-phrase ellipsis
+    // ("SIGNALS FROM THE…"): start from a length-based scale (short titles stay
+    // huge + cinematic at 1), then — since the element is -webkit-line-clamp:2 +
+    // overflow:hidden, so a truncated title has scrollHeight > clientHeight —
+    // step the scale down until it fits. Bounded loop; only on title change.
+    const n = heroText.length;
+    let heroScale = n <= 18 ? 1 : n <= 24 ? 0.72 : n <= 30 ? 0.56 : n <= 38 ? 0.46 : 0.4;
+    heroTitle.style.setProperty('--hero-scale', String(heroScale));
+    for (let i = 0; i < 5 && heroScale > 0.32 && heroTitle.scrollHeight > heroTitle.clientHeight + 2; i++) {
+      heroScale = Math.round((heroScale - 0.07) * 100) / 100;
+      heroTitle.style.setProperty('--hero-scale', String(heroScale));
+    }
   }
   if (heroVibe) {
     heroVibe.textContent = track?.vibe || filteredAlbum?.tagline || 'Web Audio API live. Hard but holy.';
@@ -2444,8 +2747,18 @@ function renderNowPlaying(track: Track | null) {
     const tags = track ? getTrackTags(track.id) : undefined;
     const chips = tags ? topTagsFor(tags, 5) : [];
     if (chips.length) {
+      // A chip is EXPLORABLE when it maps to a real tag namespace (mood/genre/
+      // theme/place → `tracksByTag`) AND is SELECTIVE enough to be a useful
+      // filter (`tagExplorable`). Those become <button>s that open the search
+      // filtered to every track sharing that AI-derived tag; near-universal
+      // moods, singletons, and energy/tempo ("89 bpm") stay inert <span>s.
+      const TAG_KINDS = new Set(['mood', 'genre', 'theme', 'place']);
       heroTags.innerHTML = chips
-        .map(c => `<span class="viz__hero-tag viz__hero-tag--${c.kind}" title="${c.kind}">${c.label}</span>`)
+        .map(c =>
+          TAG_KINDS.has(c.kind) && tagExplorable(c.label)
+            ? `<button type="button" class="viz__hero-tag viz__hero-tag--${c.kind} viz__hero-tag--explore" data-explore-tag="${escapeHtml(c.label)}" title="Explore ${escapeHtml(c.kind)}: ${escapeHtml(c.label)}" aria-label="Explore tracks tagged ${escapeHtml(c.label)}">${escapeHtml(c.label)}</button>`
+            : `<span class="viz__hero-tag viz__hero-tag--${c.kind}" title="${escapeHtml(c.kind)}">${escapeHtml(c.label)}</span>`
+        )
         .join('');
       heroTags.hidden = false;
     } else {
@@ -2528,15 +2841,22 @@ async function loadLyrics(track: Track): Promise<LyricsBundle> {
     /* fall through */
   }
   const dur = engine.audio.duration && Number.isFinite(engine.audio.duration) ? engine.audio.duration : 180;
-  const lines =
-    track.lyrics && track.lyrics.length
-      ? track.lyrics
-      : [
-          track.title,
-          track.vibe || '—',
-          'Lyrics unavailable for this drop.',
-          'Press F for full-screen visualizer.'
-        ];
+  // Lyrics live in a lazy chunk now (LCP split) — load it for the .json-failure
+  // fallback. Fail-soft to the placeholder if the chunk can't load.
+  let staticLines: string[] = [];
+  try {
+    staticLines = (await import('./lyrics-static')).STATIC_LYRICS[track.id] ?? [];
+  } catch {
+    /* lyrics chunk unavailable */
+  }
+  const lines = staticLines.length
+    ? staticLines
+    : [
+        track.title,
+        track.vibe || '—',
+        'Lyrics unavailable for this drop.',
+        'Press F for full-screen visualizer.'
+      ];
   const bundle = synthesizeBundle(lines, dur);
   lyricsCache.set(track.id, bundle);
   return bundle;
@@ -3157,6 +3477,10 @@ function capitalizeLyricLine(s: string): string {
 }
 
 async function play(track: Track) {
+  // Capture + clear the lyric-seek target atomically — play() is async with many
+  // awaits, so a concurrent play() must not consume this call's moment.
+  const lyricSeekQuery = pendingLyricSeekQuery;
+  pendingLyricSeekQuery = null;
   pushTrackUrl(track);
   recordPlayStart(track.id);
   currentTrackId = track.id;
@@ -3223,6 +3547,10 @@ async function play(track: Track) {
   updateMediaSession(track);
   showWisdomToast(track);
   trackRecent(track.id);
+  // AI Radio: warm the next similar pick NOW (while this track plays) so advancing is
+  // instant — no /api/similar fetch after the track ends, no silent gap between songs.
+  aiRadioPrefetch = null;
+  if (aiRadioOn) void prefetchAiRadioNext(track.id);
   applyAlbumPalette(track);
   if (npPanelOpen) refreshNpPanel();
   if (lyricsFsOpen) refreshLyricsFs();
@@ -3242,6 +3570,18 @@ async function play(track: Track) {
   }
   activeLyrics = null;
   activeLyrics = await loadLyrics(track);
+  // "Search a lyric → jump to that moment": if this play came from a lyric-content
+  // search selection, seek to where the matched line is actually sung (grounded in
+  // the Whisper-aligned timestamps — no guessing). Match by TEXT, robust to any
+  // line-index drift between the search source and the timed .json.
+  if (lyricSeekQuery && activeLyrics) {
+    const ql = lyricSeekQuery.toLowerCase();
+    const line = activeLyrics.lines.find(l => (l.text || '').toLowerCase().includes(ql));
+    if (line && typeof line.s === 'number' && line.s > 0.3) {
+      seekAudioWhenReady(line.s);
+      if (cast.active) cast.seek(line.s);
+    }
+  }
   setTimeout(preloadNextTrack, 1500);
 }
 
@@ -3331,6 +3671,27 @@ function bindMediaSession() {
     setMediaSessionPosition(engine.audio);
   });
   engine.audio.addEventListener('ended', () => recordTrackEnded());
+
+  // Designed error state: a track that genuinely fails to load (after the engine's one
+  // self-heal retry) must NOT dead-stop silently. Surface it + auto-skip so the session
+  // keeps flowing (respects AI Radio / shuffle / order). Cap consecutive failures so a
+  // real outage (offline) stops cleanly with an honest message instead of racing the list.
+  let consecutiveTrackErrors = 0;
+  engine.onTrackError = track => {
+    consecutiveTrackErrors++;
+    if (consecutiveTrackErrors <= 3) {
+      showToast(`Couldn't load "${track.title}" — skipping`);
+      nextTrack(1);
+    } else {
+      showToast("Can't reach the audio — check your connection");
+      engine.audio.pause();
+      consecutiveTrackErrors = 0;
+    }
+  };
+  // A track actually started → the failure streak is over.
+  engine.audio.addEventListener('playing', () => {
+    consecutiveTrackErrors = 0;
+  });
 }
 
 function bindIntegrations() {
@@ -3510,9 +3871,14 @@ function bindIntegrations() {
   // Wake-lock during full-screen lyrics / karaoke mode
   document.addEventListener('lyricsfs:open', () => {
     acquireWakeLock();
+    // The fullscreen-lyrics backdrop is near-opaque (rgba(6,6,16,0.96)+blur), so
+    // the visualizer behind it is invisible — pause it to free the main thread
+    // for the per-frame karaoke highlighting + save battery (zero visual change).
+    visualizer?.setOccluded(true);
   });
   document.addEventListener('lyricsfs:close', () => {
     releaseWakeLock();
+    visualizer?.setOccluded(false);
   });
 }
 
@@ -4775,6 +5141,37 @@ function showToast(message: string): void {
   }, 4400);
 }
 
+// Network-state indicator (PWA offline awareness). The shell loads offline (SW precache),
+// but audio isn't cached → offline is browse-only. Proactively say so (paired with the
+// reactive track-load error toast) + a brief "Back online" on reconnect.
+let netBannerTimer: number | null = null;
+function updateNetBanner(cameOnline = false): void {
+  const banner = $('#netBanner') as HTMLElement | null;
+  const text = $('#netBannerText');
+  if (!banner || !text) return;
+  if (netBannerTimer !== null) {
+    clearTimeout(netBannerTimer);
+    netBannerTimer = null;
+  }
+  if (!navigator.onLine) {
+    text.textContent = "You're offline — reconnect to play";
+    banner.classList.remove('is-online');
+    banner.classList.add('is-offline');
+    banner.hidden = false;
+  } else if (cameOnline) {
+    text.textContent = 'Back online';
+    banner.classList.remove('is-offline');
+    banner.classList.add('is-online');
+    banner.hidden = false;
+    netBannerTimer = window.setTimeout(() => {
+      banner.hidden = true;
+      netBannerTimer = null;
+    }, 2600);
+  } else {
+    banner.hidden = true;
+  }
+}
+
 const NOTIFY_LOCAL_KEY = 'bz:notify:email';
 const CAST_MODE_KEY = 'bz:cast:receiver-mode';
 
@@ -4808,6 +5205,12 @@ function setupInlineNewsletter(): void {
     e.preventDefault();
     void submitInlineNewsletter(form);
   });
+  // Live email validity — instant per-field affordance + submit gating as the
+  // user types (delegated so dynamically-rendered widgets all flow through here).
+  document.addEventListener('input', e => {
+    const input = (e.target as HTMLElement | null)?.closest<HTMLInputElement>('.nl-inline__input');
+    if (input) refreshNlValidity(input);
+  });
   // Push-bell button — toggles browser push subscription inline.
   document.addEventListener('click', e => {
     const btn = (e.target as HTMLElement | null)?.closest('.nl-inline__push');
@@ -4821,6 +5224,7 @@ function setupInlineNewsletter(): void {
     if (saved) {
       document.querySelectorAll<HTMLInputElement>('.nl-inline__input').forEach(i => {
         i.value = saved;
+        refreshNlValidity(i);
       });
     }
   } catch {
@@ -4859,7 +5263,7 @@ async function submitInlineNewsletter(form: HTMLFormElement): Promise<void> {
     status.dataset.kind = kind;
     status.hidden = false;
   };
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+  if (!isValidEmail(email)) {
     showStatus('valid email please', 'err');
     input.focus();
     return;
@@ -5028,7 +5432,6 @@ function openContentPage(slug: string, { pushHistory = true }: { pushHistory?: b
   const sub = $('#contentpageSub');
   const body = $('#contentpageBody');
   const shareBtn = $('#contentpageShare') as HTMLButtonElement | null;
-  const nav = $('#contentpageNav');
   if (eyebrow) eyebrow.textContent = page.eyebrow;
   if (title) title.textContent = page.title;
   if (sub) sub.textContent = page.description;
@@ -5042,14 +5445,38 @@ function openContentPage(slug: string, { pushHistory = true }: { pushHistory?: b
   const scrollInner = $('#contentpageScroll');
   const scrollOuter = dialog;
   const doSwap = () => {
-    if (body) body.innerHTML = page.render();
+    if (body) {
+      body.innerHTML = page.render();
+      // Scrollable code blocks must be keyboard-accessible: at narrow widths the
+      // embed-snippet <pre>s overflow horizontally, so without focusability a
+      // keyboard user can't scroll them (axe scrollable-region-focusable, WCAG
+      // 2.1.1). Make every code block a focusable, NAMED region — role=region so
+      // the name is permitted (a bare <pre> is roleless → aria-label would be
+      // prohibited), unique labels so they don't trip landmark-unique. Generic =
+      // every content page's code is covered, no per-page drift.
+      body.querySelectorAll<HTMLElement>('.contentpage__code').forEach((pre, i) => {
+        pre.tabIndex = 0;
+        pre.setAttribute('role', 'region');
+        pre.setAttribute('aria-label', `Code example ${i + 1}`);
+      });
+    }
     if (scrollOuter) scrollOuter.scrollTop = 0;
+    const progress = $('#contentpageProgress');
+    if (progress) progress.style.transform = 'scaleX(0)';
     renderContentPageTOC();
     setupContentPageScrollIn();
     // Lazy-load the merch cart/checkout module only when the merch page opens —
     // it's ~464 lines (cart, Stripe checkout, suite fetch) that the ~95% of
     // visitors who never open /merch shouldn't pay for in the initial bundle.
     if (slug === 'merch') void import('./merch-cart').then(m => m.bootIfMerchPage(slug));
+    // Today's Word: surface the grounded AI reflection for today's track (reuses
+    // the same /api/wisdom artifact + memo as the now-playing panel). Fail-soft.
+    if (slug === 'word') void enhanceWordPage();
+    // Downloads: fill the offline-library manager from the Cache API. Fail-soft.
+    if (slug === 'downloads') void enhanceDownloadsPage();
+    // Listen Everywhere: wire each album's "Download" button (saves the whole album
+    // for offline via the same persistent cache). Fail-soft.
+    if (slug === 'links') void enhanceLinksPage();
   };
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dialogAlreadyOpen = dialog.open;
@@ -5067,15 +5494,6 @@ function openContentPage(slug: string, { pushHistory = true }: { pushHistory?: b
       doSwap();
       requestAnimationFrame(() => scrollInner.classList.remove('is-swapping'));
     }, 230);
-  }
-  // Build the sub-nav once per page open — active chip highlights current.
-  // Audio engine stays alive across these navigations since the parent
-  // dialog never closes; we just swap the inner content.
-  if (nav) {
-    nav.innerHTML = CONTENT_PAGES.map(
-      p =>
-        `<a href="/${p.slug}" data-content-page="${p.slug}"${p.slug === slug ? ' aria-current="page"' : ''}>${p.title.replace(/^bz\s+/i, '').replace(/\s—.*$/, '')}</a>`
-    ).join('');
   }
   // Use show() (non-modal) instead of showModal() so the dialog stays in
   // the normal stacking context. showModal() puts it in the top layer
@@ -5134,9 +5552,6 @@ function openContentPage(slug: string, { pushHistory = true }: { pushHistory?: b
     contentPageReturnUrl = location.pathname + location.search + location.hash;
     history.pushState({ contentpage: slug, returnUrl: contentPageReturnUrl }, '', `/${slug}`);
   }
-  // Notify the topbar story-mode wiring so the chip rail engages + the
-  // active chip updates as the user clicks between pages.
-  document.dispatchEvent(new CustomEvent('panda-contentpage-open', { detail: { slug } }));
 }
 
 function closeContentPage({ popHistory = true }: { popHistory?: boolean } = {}) {
@@ -5144,7 +5559,6 @@ function closeContentPage({ popHistory = true }: { popHistory?: boolean } = {}) 
   if (dialog?.open) dialog.close();
   document.documentElement.classList.remove('is-contentpage-open');
   currentContentPageSlug = null;
-  document.dispatchEvent(new CustomEvent('panda-contentpage-close'));
   // Restore default meta (og:image was sticking to last opened page after
   // close — bug fix). If a track is playing, prefer its meta; else fall
   // back to the homepage defaults.
@@ -5280,10 +5694,6 @@ function setupContentPageProgress() {
     },
     { passive: true }
   );
-  // Reset on every open
-  document.addEventListener('panda-contentpage-open', () => {
-    bar.style.transform = 'scaleX(0)';
-  });
 }
 
 // ── Content page: share button (Web Share API + clipboard fallback) ─
@@ -5420,56 +5830,6 @@ async function loadSpotifyArtistStats() {
   }
 }
 
-// ── Topbar story chip rail: prefetch + arrow-key nav ────────────────
-function setupStoryChipEnhancements() {
-  const rail = $('#topbarStoryNavChips');
-  if (!rail) return;
-  // Prefetch the page render result on hover. Since each page render is a
-  // pure function of the registry (no network), the win is JS warming: the
-  // browser has the bundle in memory, GC is quiet, click feels instant.
-  const prefetched = new Set<string>();
-  rail.addEventListener('pointerover', e => {
-    const a = (e.target as Element | null)?.closest?.('a[data-content-page]') as HTMLAnchorElement | null;
-    if (!a) return;
-    const slug = a.dataset.contentPage;
-    if (!slug || prefetched.has(slug)) return;
-    prefetched.add(slug);
-    const page = CONTENT_PAGE_BY_SLUG.get(slug);
-    if (!page) return;
-    // Pre-call render() to JIT-warm the template strings + cache any
-    // figure() URLs into the browser image cache by creating offscreen
-    // <link rel="prefetch as=image"> for each <img src>.
-    const html = page.render();
-    const matches = html.matchAll(/<img[^>]+src="([^"]+)"/g);
-    for (const m of matches) {
-      const link = document.createElement('link');
-      link.rel = 'prefetch';
-      link.as = 'image';
-      link.href = m[1];
-      document.head.appendChild(link);
-      // Don't accumulate — drop after the browser fires the prefetch
-      setTimeout(() => link.remove(), 2000);
-    }
-  });
-  // Arrow-key navigation between chips. Tab moves OUT of the rail; ←/→
-  // move focus between chips; Enter activates (default link behavior).
-  rail.addEventListener('keydown', e => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
-    const chips = Array.from(rail.querySelectorAll<HTMLAnchorElement>('a[data-content-page]'));
-    if (!chips.length) return;
-    const current = document.activeElement as HTMLElement | null;
-    let idx = chips.findIndex(c => c === current);
-    if (idx < 0) idx = chips.findIndex(c => c.hasAttribute('aria-current'));
-    if (idx < 0) idx = 0;
-    if (e.key === 'ArrowLeft') idx = (idx - 1 + chips.length) % chips.length;
-    else if (e.key === 'ArrowRight') idx = (idx + 1) % chips.length;
-    else if (e.key === 'Home') idx = 0;
-    else if (e.key === 'End') idx = chips.length - 1;
-    e.preventDefault();
-    chips[idx].focus();
-  });
-}
-
 /**
  * RAF-based HUD and waveform update loop. Runs every frame; drives BPM/key/peak readouts,
  * L/R VU meters, B/M/T band bars, beat-dot opacity, transport waveform canvas, and
@@ -5525,7 +5885,14 @@ function startHud() {
   };
   if (wave) {
     refreshWaveDims();
-    const ro = new ResizeObserver(() => refreshWaveDims());
+    let waveRaf = 0;
+    const ro = new ResizeObserver(() => {
+      if (waveRaf) cancelAnimationFrame(waveRaf);
+      waveRaf = requestAnimationFrame(() => {
+        waveRaf = 0;
+        refreshWaveDims();
+      });
+    });
     ro.observe(wave);
   }
   let waveAccent =
@@ -5592,7 +5959,13 @@ function startHud() {
     const textDue = now - lastTextWrite >= TEXT_INTERVAL_MS;
     if (textDue) {
       lastTextWrite = now;
-      const bpmVal = m.bpm > 30 ? Math.round(m.bpm) : -1;
+      // Display the authoritative build-time (aubio-measured) BPM from SUNO_META —
+      // it's accurate + constant per track, so the HUD matches the transport + cast
+      // readouts instead of drifting to a 1.5×/2× harmonic the way the live in-browser
+      // beat estimate (m.bpm) can (e.g. a 142-bpm track mis-detected live as 214). The
+      // live meter is the fallback only when a track has no stored tempo.
+      const metaBpm = currentTrackId ? SUNO_META[currentTrackId]?.sunoBpm : null;
+      const bpmVal = metaBpm && metaBpm > 30 ? Math.round(metaBpm) : m.bpm > 30 ? Math.round(m.bpm) : -1;
       if (bpmEl && bpmVal !== lastBpm) {
         bpmEl.textContent = bpmVal === -1 ? '—' : bpmVal.toString();
         lastBpm = bpmVal;
@@ -5602,10 +5975,15 @@ function startHud() {
         peakEl.textContent = fmtHz(m.peakHz);
         lastPeak = peakVal;
       }
-      const noteVal = hzToNote(m.peakHz);
-      if (keyEl && noteVal !== lastKey) {
-        keyEl.textContent = noteVal;
-        lastKey = noteVal;
+      // Show the authoritative musical key (SUNO_META.sunoKey — same source as the
+      // transport + np-panel stat), compacted to "C#m"/"A". A key is constant per
+      // track, so this matches those readouts instead of showing the live
+      // peak-frequency note ("C#4"), which was both mislabeled under "KEY" and
+      // redundant with the adjacent PK (peak Hz) cell. "—" when a track has no key.
+      const keyVal = fmtKeyCompact(currentTrackId ? SUNO_META[currentTrackId]?.sunoKey : null);
+      if (keyEl && keyVal !== lastKey) {
+        keyEl.textContent = keyVal;
+        lastKey = keyVal;
       }
       if (timeEl) {
         const a = engine.audio;
@@ -5786,6 +6164,22 @@ function bindUi() {
     const on = vizAutoCycle.checked;
     visualizer.setAutoCycle(on);
   });
+  // Click the BARE visualization (the background canvas or the viz hero) to
+  // advance to the next mode — never when a button, HUD, picker, nav, transport,
+  // or any floating control over the viz is clicked. Keeps auto-cycle running.
+  document.addEventListener('click', e => {
+    const t = e.target as HTMLElement | null;
+    if (!t) return;
+    const onVizArea = t === bg || t.id === 'bg' || !!t.closest('.viz');
+    if (!onVizArea) return;
+    if (
+      t.closest(
+        'button, a, input, select, textarea, label, [role="button"], [role="dialog"], [role="menu"], [role="menuitem"], [role="listbox"], [role="option"], [popover], .hud, .viz-picker, .topbar, .transport'
+      )
+    )
+      return;
+    visualizer.cycleMode(true);
+  });
   const dlg = $('#vizPicker') as HTMLElement | null;
   dlg?.addEventListener('toggle', e => {
     const open = (e as ToggleEvent).newState === 'open';
@@ -5884,6 +6278,15 @@ function bindUi() {
     const me = e as MouseEvent;
     if (me.metaKey || me.ctrlKey || me.shiftKey) return;
     const target = e.target as HTMLElement;
+    const dropToggle = target.closest('.album__drop-toggle') as HTMLButtonElement | null;
+    if (dropToggle) {
+      e.preventDefault();
+      const drop = dropToggle.closest('.album__drop');
+      const expanded = drop?.classList.toggle('album__drop--expanded') ?? false;
+      dropToggle.textContent = expanded ? 'Show less' : 'Read more';
+      dropToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      return;
+    }
     const shareTrackBtn = target.closest('[data-share-track]') as HTMLButtonElement | null;
     if (shareTrackBtn) {
       e.preventDefault();
@@ -6002,6 +6405,13 @@ function bindUi() {
     if (!shareCurrent) return;
     copyText(shareCurrent.shareUrl, e.currentTarget as HTMLElement);
   });
+  // Copy the (AI-grounded, user-editable) caption + the link — ready to paste.
+  $('#shareCopyCaption')?.addEventListener('click', e => {
+    if (!shareCurrent) return;
+    const cap = ($('#shareCaption') as HTMLTextAreaElement | null)?.value.trim();
+    const body = cap ? `${cap}\n${shareCurrent.shareUrl}` : shareCurrent.shareUrl;
+    copyText(body, e.currentTarget as HTMLElement);
+  });
   // Embed code textarea — click anywhere to copy. Visual feedback via
   // the .share__embed-hint sibling ("Click code to copy" → "Copied!").
   $('#shareEmbedCode')?.addEventListener('click', async () => {
@@ -6059,7 +6469,7 @@ function bindUi() {
   $('#shareCopyMd')?.addEventListener('click', async e => {
     if (!shareCurrent) return;
     const t = shareCurrent;
-    const md = `![${t.title} cover](${t.cover.startsWith('http') ? t.cover : SITE_ORIGIN + t.cover})\n\n**${t.title}** — bZ\n${t.sub}\n\n[▶ Listen on music.megabyte.space](${t.shareUrl}?ref=share-markdown)`;
+    const md = `![${t.title} cover](${t.cover.startsWith('http') ? t.cover : SITE_ORIGIN + t.cover})\n\n**${t.title}** — bZ\n${t.sub}\n\n[▶ Listen on bz.rocks](${t.shareUrl}?ref=share-markdown)`;
     await copyText(md, e.currentTarget as HTMLElement);
     if (t.kind === 'track') reportShare(t.id);
   });
@@ -6096,9 +6506,11 @@ function bindUi() {
 
   $('#btnShuffle')?.addEventListener('click', () => {
     shuffleOn = !shuffleOn;
+    if (shuffleOn) disableAiRadio(); // mutually exclusive — one flow mode at a time
     persist(LS_KEYS.shuffle, shuffleOn ? '1' : '0');
     refreshShuffleBtn();
   });
+  $('#btnAiRadio')?.addEventListener('click', toggleAiRadio);
   $('#btnPrev')?.addEventListener('click', () => nextTrack(-1));
   $('#btnNext')?.addEventListener('click', () => nextTrack(1));
   $('#btnPlay')?.addEventListener('click', () => {
@@ -6131,6 +6543,42 @@ function bindUi() {
     moreMenu.hidden = true;
     moreBtn?.setAttribute('aria-expanded', 'false');
   };
+  // Offline download (#49): reflect + toggle the current track's offline state.
+  async function updateOfflineLabel(): Promise<void> {
+    const label = $('#offlineLabel');
+    const btn = $('#btnOffline');
+    if (!label || !btn) return;
+    const t = currentTrackId ? TRACK_BY_ID.get(currentTrackId) : null;
+    if (!t) {
+      label.textContent = 'Download for offline';
+      btn.classList.remove('is-downloaded');
+      return;
+    }
+    const have = await isDownloaded(t.file);
+    label.textContent = have ? 'Downloaded ✓ · tap to remove' : 'Download for offline';
+    btn.classList.toggle('is-downloaded', have);
+  }
+  let offlineBusy = false;
+  async function toggleOfflineDownload(): Promise<void> {
+    const t = currentTrackId ? TRACK_BY_ID.get(currentTrackId) : null;
+    if (!t || offlineBusy) return;
+    offlineBusy = true;
+    const label = $('#offlineLabel');
+    try {
+      if (await isDownloaded(t.file)) {
+        await removeDownload(t.file);
+        showToast(`Removed “${t.title}” from offline`);
+      } else {
+        if (label) label.textContent = 'Downloading…';
+        const ok = await downloadForOffline(t.file);
+        showToast(ok ? `“${t.title}” saved for offline` : `Couldn't download “${t.title}”`);
+      }
+    } finally {
+      offlineBusy = false;
+      void updateOfflineLabel();
+      void refreshDownloadedBadges();
+    }
+  }
   const openMoreMenu = () => {
     if (!moreMenu || !moreBtn) return;
     const r = moreBtn.getBoundingClientRect();
@@ -6140,12 +6588,15 @@ function bindUi() {
     // (with a hint) until one is playing/loaded.
     const canShare = !!currentTrackId;
     moreMenu
-      .querySelectorAll<HTMLButtonElement>('[data-action="share"],[data-action="smart-link"]')
+      .querySelectorAll<HTMLButtonElement>(
+        '[data-action="share"],[data-action="smart-link"],[data-action="offline-download"]'
+      )
       .forEach(el => {
         el.disabled = !canShare;
         el.setAttribute('aria-disabled', String(!canShare));
         el.title = canShare ? '' : 'Play a track first';
       });
+    void updateOfflineLabel();
     moreMenu.hidden = false;
     moreBtn.setAttribute('aria-expanded', 'true');
   };
@@ -6154,6 +6605,23 @@ function bindUi() {
     if (moreMenu?.hidden) openMoreMenu();
     else closeMoreMenu();
   });
+  // Offline-download badges (#49): re-apply on every album-grid / Aeon's-Choice
+  // (re)render via a rAF-debounced observer, and populate the set once at startup.
+  if ('MutationObserver' in window) {
+    let badgeRaf = 0;
+    const obs = new MutationObserver(() => {
+      if (badgeRaf) return;
+      badgeRaf = requestAnimationFrame(() => {
+        badgeRaf = 0;
+        applyDownloadedBadges();
+      });
+    });
+    for (const sel of ['#albums', '#aiPlaylist']) {
+      const h = $(sel);
+      if (h) obs.observe(h, { childList: true, subtree: true });
+    }
+  }
+  void refreshDownloadedBadges();
   moreMenu?.addEventListener('click', e => {
     const item = (e.target as HTMLElement).closest<HTMLElement>('[data-action], [data-sleep]');
     if (!item) return;
@@ -6175,8 +6643,13 @@ function bindUi() {
     else if (action === 'smart-link') {
       const t = currentTrackId ? TRACK_BY_ID.get(currentTrackId) : null;
       if (t) openSmartLinkModal(t);
+    } else if (action === 'offline-download') {
+      void toggleOfflineDownload();
     }
-    if (action !== 'spotify') closeMoreMenu();
+    // Keep the menu open for the offline toggle so its label transitions
+    // (Download → Downloading… → Downloaded ✓) stay visible; the Spotify link
+    // opens a new tab, so it stays open too.
+    if (action !== 'spotify' && action !== 'offline-download') closeMoreMenu();
   });
   document.addEventListener('click', e => {
     if (!moreMenu || moreMenu.hidden) return;
@@ -6348,7 +6821,6 @@ function bindUi() {
   $('#contentpageClose')?.addEventListener('click', () => closeContentPage());
   setupContentPageProgress();
   setupContentPageShare();
-  setupStoryChipEnhancements();
   void loadSpotifyArtistStats();
   setupReleaseBanner();
   $('#contentpage')?.addEventListener('click', e => {
@@ -6371,10 +6843,9 @@ function bindUi() {
     const list = $('#topbarPagesMenu') as HTMLElement | null;
     if (list) list.hidden = true;
     $('#btnPagesMenu')?.setAttribute('aria-expanded', 'false');
+    document.documentElement.classList.remove('is-mega-open');
   });
-  // Boot-time route detection deferred — see end of setupShell (the
-  // story-mode wiring needs to be registered FIRST so the
-  // panda-contentpage-open event has a listener when boot fires it).
+  // Boot-time route detection is deferred until the shell is fully wired.
   window.addEventListener('message', e => {
     if (e.origin !== location.origin) return;
     if ((e.data as { type?: string } | null)?.type === 'panda-appeal-close') closeAppeal();
@@ -6383,153 +6854,90 @@ function bindUi() {
   // Live lyrics overlay
   $('#btnLyricsOverlay')?.addEventListener('click', () => setKaraokeOverlay(!karaokeOverlayOn));
 
-  // Topbar Story button — engages "story mode": the normal topbar nav
-  // (Search / Lyrics / Story / menu) is hidden and replaced inline by a
-  // chip rail of all content-page links. Click a chip to open that page;
-  // click the ✕ at the right of the rail to exit story mode and restore
-  // the normal nav. Music keeps playing through the whole flow.
+  // Browse is the only page-navigation surface. The global navbar never
+  // transforms when a content page opens, so Search, Lyrics, Follow, and
+  // Browse remain stable while music continues playing.
   const pagesMenuTrigger = $('#btnPagesMenu') as HTMLButtonElement | null;
   const pagesMenuList = $('#topbarPagesMenu') as HTMLElement | null;
-  const storyNav = $('#topbarStoryNav') as HTMLElement | null;
-  const storyNavChips = $('#topbarStoryNavChips') as HTMLElement | null;
-  // Populate the story-mode chip rail from CONTENT_PAGES so the link set
-  // stays in sync with the page registry. Each chip carries the same
-  // data-content-page hook the existing click delegate already handles.
-  // Privacy + Terms are legal/footer pages, not story chapters — keep them
-  // in the footer only, out of the Story nav.
-  const STORY_NAV_EXCLUDE = new Set(['privacy', 'terms']);
-  const storyNavPages = MUSIC_NAVIGATION.publicItems
-    .map(item => CONTENT_PAGE_BY_SLUG.get(item.id))
-    .filter((page): page is (typeof CONTENT_PAGES)[number] => page !== undefined)
-    .filter(page => !STORY_NAV_EXCLUDE.has(page.slug));
-  if (storyNavChips) {
-    storyNavChips.innerHTML = storyNavPages
-      .map(p => {
-        const label = p.title.replace(/^bz\s+/i, '').replace(/\s—.*$/, '');
-        return `<a href="/${p.slug}" data-content-page="${p.slug}" class="topbar__story-chip">${escapeHtml(label)}</a>`;
-      })
-      .join('');
-  }
-  // Mobile dropdown — same link set, vertical bottom sheet. Click the
-  // trigger to open; click a link to navigate (delegate handles it);
-  // click outside or Esc to close.
-  const storySheet = $('#topbarStoryNavSheet') as HTMLElement | null;
-  const storyMobileTrigger = $('#btnStoryNavMobile') as HTMLButtonElement | null;
-  const storyMobileLabel = $('#topbarStoryNavMobileLabel');
-  if (storySheet) {
-    storySheet.innerHTML = storyNavPages
-      .map(p => {
-        const label = p.title.replace(/^bz\s+/i, '').replace(/\s—.*$/, '');
-        const sub = p.eyebrow;
-        return `<a href="/${p.slug}" data-content-page="${p.slug}" class="topbar__story-sheet-item" role="menuitem">
-        <strong>${escapeHtml(label)}</strong>
-        <span>${escapeHtml(sub)}</span>
-      </a>`;
-      })
-      .join('');
-  }
-  function setMobileSheetOpen(on: boolean) {
-    if (storySheet) storySheet.hidden = !on;
-    storyMobileTrigger?.setAttribute('aria-expanded', on ? 'true' : 'false');
-    document.documentElement.classList.toggle('is-story-sheet-open', on);
-  }
-  storyMobileTrigger?.addEventListener('click', e => {
-    e.stopPropagation();
-    const next = storySheet?.hidden ?? true;
-    setMobileSheetOpen(next);
-  });
-  document.addEventListener('click', e => {
-    if (!storySheet || storySheet.hidden) return;
-    const t = e.target as Element | null;
-    if (t?.closest('#topbarStoryNavSheet') || t?.closest('#btnStoryNavMobile')) return;
-    setMobileSheetOpen(false);
-  });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && storySheet && !storySheet.hidden) setMobileSheetOpen(false);
-  });
-  // Sync mobile trigger label to the open page
-  document.addEventListener('panda-contentpage-open', e => {
-    const slug = (e as CustomEvent<{ slug: string }>).detail?.slug;
-    const page = slug ? CONTENT_PAGE_BY_SLUG.get(slug) : null;
-    if (page && storyMobileLabel) {
-      storyMobileLabel.textContent = page.title.replace(/^bz\s+/i, '').replace(/\s—.*$/, '');
-    }
-    setMobileSheetOpen(false);
-    // Highlight the active row in the sheet
-    storySheet?.querySelectorAll<HTMLAnchorElement>('[data-content-page]').forEach(a => {
-      const active = a.dataset.contentPage === slug;
-      a.toggleAttribute('aria-current', active);
-      if (active) a.setAttribute('aria-current', 'page');
+  function syncMegaCurrentRoute() {
+    if (!pagesMenuList) return;
+    const here = location.pathname.replace(/\/+$/, '') || '/';
+    pagesMenuList.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(link => {
+      let current = false;
+      try {
+        const url = new URL(link.href, location.href);
+        current = url.origin === location.origin && (url.pathname.replace(/\/+$/, '') || '/') === here;
+      } catch {
+        current = false;
+      }
+      link.toggleAttribute('aria-current', current);
+      if (current) link.setAttribute('aria-current', 'page');
     });
-  });
-  let storyCloseTimer: ReturnType<typeof setTimeout> | null = null;
-  function setStoryMode(on: boolean) {
+  }
+  function setMegaPreview(link: HTMLAnchorElement) {
+    if (!pagesMenuList) return;
+    const image = pagesMenuList.querySelector<HTMLImageElement>('#megaPreviewImage');
+    const kicker = pagesMenuList.querySelector<HTMLElement>('#megaPreviewKicker');
+    const title = pagesMenuList.querySelector<HTMLElement>('#megaPreviewTitle');
+    const nextImage = link.dataset.megaImage;
+    if (!image || !kicker || !title || !nextImage) return;
+    if (image.getAttribute('src') !== nextImage) {
+      image.classList.add('is-changing');
+      image.src = nextImage;
+      requestAnimationFrame(() => requestAnimationFrame(() => image.classList.remove('is-changing')));
+    }
+    image.alt = `${link.dataset.megaTitle || link.textContent?.trim() || 'Page'} featured image`;
+    kicker.textContent = link.dataset.megaKicker || 'Explore';
+    title.textContent = link.dataset.megaTitle || link.textContent?.trim() || 'Explore bz.rocks';
+    pagesMenuList.querySelectorAll<HTMLAnchorElement>('a[data-mega-image]').forEach(candidate => {
+      candidate.toggleAttribute('data-preview-active', candidate === link);
+    });
+  }
+  function syncMegaPreview() {
+    if (!pagesMenuList) return;
+    const current = pagesMenuList.querySelector<HTMLAnchorElement>('a[data-mega-image][aria-current="page"]');
+    const first = pagesMenuList.querySelector<HTMLAnchorElement>('a[data-mega-image]');
+    if (current || first) setMegaPreview(current || first!);
+  }
+  function setMegaMenuOpen(on: boolean, restoreFocus = false) {
+    if (pagesMenuList) pagesMenuList.hidden = !on;
     pagesMenuTrigger?.setAttribute('aria-expanded', on ? 'true' : 'false');
-    if (pagesMenuList) pagesMenuList.hidden = true; // never use the old dropdown again
-    if (storyCloseTimer) {
-      clearTimeout(storyCloseTimer);
-      storyCloseTimer = null;
-    }
+    document.documentElement.classList.toggle('is-mega-open', on);
     if (on) {
-      document.documentElement.classList.remove('is-story-closing');
-      document.documentElement.classList.add('is-story-mode');
-      if (storyNav) storyNav.hidden = false;
-      return;
+      syncMegaCurrentRoute();
+      syncMegaPreview();
+      pagesMenuList?.scrollTo({ top: 0 });
     }
-    // Closing: play the reverse cascade-out, THEN hide. Reduced-motion users
-    // (or environments without the API) skip straight to hidden.
-    const reduced =
-      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || !storyNav || storyNav.hidden) {
-      document.documentElement.classList.remove('is-story-mode', 'is-story-closing');
-      if (storyNav) storyNav.hidden = true;
-      return;
-    }
-    document.documentElement.classList.add('is-story-closing');
-    storyCloseTimer = setTimeout(() => {
-      document.documentElement.classList.remove('is-story-mode', 'is-story-closing');
-      if (storyNav) storyNav.hidden = true;
-      storyCloseTimer = null;
-    }, 260);
+    if (!on && restoreFocus) pagesMenuTrigger?.focus();
   }
   pagesMenuTrigger?.addEventListener('click', e => {
     e.stopPropagation();
-    const on = !document.documentElement.classList.contains('is-story-mode');
-    setStoryMode(on);
+    const open = pagesMenuList?.hidden ?? true;
+    setMegaMenuOpen(open);
   });
-  $('#btnStoryNavClose')?.addEventListener('click', () => {
-    setStoryMode(false);
-    closeContentPage();
+  pagesMenuList?.addEventListener('pointerover', e => {
+    const link = (e.target as Element | null)?.closest<HTMLAnchorElement>('a[data-mega-image]');
+    if (link) setMegaPreview(link);
   });
-  // Home pill — same behavior as ✕ but explicit/labeled. Intercept the
-  // navigation so we don't full-page-reload (preserves audio engine).
-  $('#btnStoryHome')?.addEventListener('click', e => {
-    e.preventDefault();
-    setStoryMode(false);
-    closeContentPage();
+  pagesMenuList?.addEventListener('focusin', e => {
+    const link = (e.target as Element | null)?.closest<HTMLAnchorElement>('a[data-mega-image]');
+    if (link) setMegaPreview(link);
+  });
+  $('#btnMegaClose')?.addEventListener('click', () => {
+    setMegaMenuOpen(false, true);
+  });
+  document.addEventListener('click', e => {
+    if (!pagesMenuList || pagesMenuList.hidden) return;
+    const target = e.target as Element | null;
+    if (target?.closest('[data-topbar-menu]') || pagesMenuList.contains(target)) return;
+    setMegaMenuOpen(false);
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && document.documentElement.classList.contains('is-story-mode')) {
-      setStoryMode(false);
+    if (e.key === 'Escape' && pagesMenuList && !pagesMenuList.hidden) {
+      setMegaMenuOpen(false, true);
     }
   });
-  // When a content page opens via any path (URL boot, story chip, deep
-  // link), make sure story mode is engaged so the chip rail is visible.
-  // When the page closes (Esc / close button / popstate), drop story mode.
-  document.addEventListener('panda-contentpage-open', () => setStoryMode(true));
-  document.addEventListener('panda-contentpage-close', () => setStoryMode(false));
-  // Sync active chip on every page open
-  document.addEventListener('panda-contentpage-open', e => {
-    const slug = (e as CustomEvent<{ slug: string }>).detail?.slug;
-    if (!storyNavChips || !slug) return;
-    storyNavChips.querySelectorAll<HTMLAnchorElement>('[data-content-page]').forEach(a => {
-      const isActive = a.dataset.contentPage === slug;
-      a.toggleAttribute('aria-current', isActive);
-      if (isActive) a.setAttribute('aria-current', 'page');
-    });
-  });
-  // Boot-time route detection — runs AFTER the story-mode listeners are
-  // attached so a direct hit to /about engages the chip rail immediately.
+  // Boot-time content-page route detection.
   const bootSlug = location.pathname.replace(/^\//, '').replace(/\/$/, '');
   // Retired content pages (process / theology / support / contact|connect) were
   // merged into /about. The worker 301s a hard hit, but a stale-cached SPA shell
@@ -6547,13 +6955,37 @@ function bindUi() {
 
   // Search overlay
   $('#btnSearch')?.addEventListener('click', () => openSearch());
+  $('#npPanelSegueBtn')?.addEventListener('click', () => {
+    if (segueNext) play(segueNext);
+  });
+  $('#npPanelSimilarChips')?.addEventListener('click', e => {
+    const chip = (e.target as HTMLElement).closest('.np-panel__similar-chip') as HTMLElement | null;
+    const id = chip?.dataset.trackId;
+    if (!id) return;
+    const t = TRACKS.find(x => x.id === id);
+    if (t) play(t);
+  });
   $('#cmdk')?.addEventListener('click', e => {
     if ((e.target as HTMLElement).id === 'cmdk') closeSearch();
   });
+  // Coalesce filter+render to one animation frame per burst: the keystroke
+  // handler just stashes the latest value + schedules a frame, so rapid typing
+  // renders once per frame instead of rebuilding the result DOM on every key
+  // (that drove search-typing INP to ~128-216ms). The input itself stays
+  // instant; results lag by ≤1 frame (imperceptible).
+  let searchQueued: string | null = null;
+  let searchFrame = 0;
   $('#cmdkInput')?.addEventListener('input', e => {
-    const q = (e.target as HTMLInputElement).value;
-    searchActiveIdx = 0;
-    renderSearchResults(filterTracks(q));
+    searchQueued = (e.target as HTMLInputElement).value;
+    if (searchFrame) return;
+    searchFrame = requestAnimationFrame(() => {
+      searchFrame = 0;
+      const q = searchQueued ?? '';
+      searchActiveIdx = 0;
+      const literal = filterTracks(q);
+      renderSearchResults(literal);
+      maybeVibeSearch(q, literal);
+    });
   });
   $('#cmdkInput')?.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown') {
@@ -6571,6 +7003,23 @@ function bindUi() {
     }
   });
   $('#cmdkResults')?.addEventListener('click', e => {
+    // "Play as a set" on the AI vibe picks — ordered playback via customQueue.
+    if ((e.target as HTMLElement).closest('.cmdk__set-btn')) {
+      playVibeSet();
+      return;
+    }
+    // Empty-state suggestion chip → fill the input + run the query (triggers the same
+    // literal filter + /api/vibe AI augmentation as typing it), demonstrating the power.
+    const chip = (e.target as HTMLElement).closest('.cmdk__suggest-chip') as HTMLElement | null;
+    if (chip) {
+      const inp = $('#cmdkInput') as HTMLInputElement | null;
+      if (inp) {
+        inp.value = chip.dataset.suggest ?? '';
+        inp.focus();
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
     const item = (e.target as HTMLElement).closest('.cmdk__item') as HTMLElement | null;
     if (!item) return;
     // Content page hit?
@@ -6581,10 +7030,9 @@ function bindUi() {
       return;
     }
     const idx = Number(item.dataset.idx ?? -1);
-    const input = $('#cmdkInput') as HTMLInputElement | null;
-    const tracks = filterTracks(input?.value ?? '');
-    const t = tracks[idx];
+    const t = searchRows[idx];
     if (t) {
+      armLyricSeekIfLyricMatch(t);
       closeSearch();
       play(t);
     }
@@ -6592,6 +7040,23 @@ function bindUi() {
 
   // Now-playing panel
   $('#transportNpCover')?.addEventListener('click', () => openNpPanel());
+
+  // Hero vibe tags → explore. Event-delegated since #heroTags re-renders on
+  // every track change; only the explorable (mood/genre/theme/place) chips are
+  // <button data-explore-tag>, so inert energy/tempo spans never match.
+  $('#heroTags')?.addEventListener('click', e => {
+    const btn = (e.target as Element | null)?.closest('[data-explore-tag]') as HTMLButtonElement | null;
+    if (btn?.dataset.exploreTag) exploreTag(btn.dataset.exploreTag);
+  });
+  // Same explore affordance on the now-playing panel's tag strip — close the
+  // panel first so the search overlay isn't layered over the open dialog.
+  $('#npPanelTags')?.addEventListener('click', e => {
+    const btn = (e.target as Element | null)?.closest('[data-explore-tag]') as HTMLButtonElement | null;
+    if (btn?.dataset.exploreTag) {
+      closeNpPanel();
+      exploreTag(btn.dataset.exploreTag);
+    }
+  });
   $('#npPanelClose')?.addEventListener('click', () => closeNpPanel());
   $('#npPanelBackdrop')?.addEventListener('click', () => closeNpPanel());
   $('#eqBass')?.addEventListener('input', e => {
@@ -6703,7 +7168,7 @@ function bindUi() {
   // Cinematic film — open the fullscreen music-video player synced to playback
   $('#npPanelWatch')?.addEventListener('click', () => {
     const t = currentTrackId ? TRACK_BY_ID.get(currentTrackId) : null;
-    if (t?.video) openVideoCinema(t);
+    if (t && trackHasVideo(t)) openVideoCinema(t);
   });
   $('#videoCinemaClose')?.addEventListener('click', () => closeVideoCinema());
   $('#videoCinemaBackdrop')?.addEventListener('click', () => closeVideoCinema());
@@ -6725,10 +7190,11 @@ function bindUi() {
       typeof (t as Element).matches === 'function' &&
       (t as Element).matches('input, textarea, select')
     );
-    // Cmd+K / Ctrl+K: open AI chat (matches the FAB's visible ⌘K label).
-    // Search moved to Cmd+/ — a common alternative when Cmd+K is the AI/command surface.
-    // Search palette: ⌘K (the cmdk convention + what the UI advertises) AND ⌘/.
-    if ((e.metaKey || e.ctrlKey) && (e.code === 'Slash' || e.code === 'KeyK')) {
+    // Search palette: ⌘/ ONLY — matches the search button's visible ⌘/ label.
+    // ⌘K is reserved for the AI chat drawer (its FAB advertises ⌘K) and is owned
+    // solely by the handler in ai-chat.ts — binding it here too made ⌘K open BOTH
+    // the search overlay and the chat drawer at once (a shortcut collision).
+    if ((e.metaKey || e.ctrlKey) && e.code === 'Slash') {
       e.preventDefault();
       openSearch();
       return;
@@ -6827,8 +7293,11 @@ function bindUi() {
     } else if (e.code === 'KeyR') cycleLoop();
     else if (e.code === 'KeyS') {
       shuffleOn = !shuffleOn;
+      if (shuffleOn) disableAiRadio();
       persist(LS_KEYS.shuffle, shuffleOn ? '1' : '0');
       refreshShuffleBtn();
+    } else if (e.code === 'KeyA') {
+      toggleAiRadio();
     } else if (e.key === '?' || (e.shiftKey && e.code === 'Slash')) {
       e.preventDefault();
       if (shortcutsOpen) closeShortcuts();
@@ -6954,9 +7423,10 @@ function handleEnded() {
     }
   }
   // 'all' loops the full track list at end (default behavior); 'off' still advances
-  // but if at the last track and not 'all', stops.
-  if (loopMode === 'off') {
-    const order = catalogOrderedTracks();
+  // but if at the last track and not 'all', stops. AI Radio never stops — it flows to a
+  // similar track regardless of catalog position, so skip the last-track stop when it's on.
+  if (loopMode === 'off' && !aiRadioOn) {
+    const order = playbackOrder(currentTrackId);
     const idx = order.findIndex(t => t.id === currentTrackId);
     if (idx === order.length - 1) {
       engine.audio.pause();
@@ -7044,20 +7514,118 @@ function closeSmartLinkModal(): void {
   delete document.body.dataset.smartlinkOpen;
 }
 
+// The active play order: a "play as a set" customQueue while the current track
+// belongs to it, else the canonical catalog order. Used by next/prev, the
+// song-end handler, AND the now-playing "Up next" card so they never disagree.
+function playbackOrder(refId: string | null): Track[] {
+  return customQueue && refId && customQueue.some(t => t.id === refId) ? customQueue : catalogOrderedTracks();
+}
+
 function nextTrack(dir: 1 | -1) {
+  // AI Radio: forward advance in FREE play flows to a vibe-similar track (not catalog
+  // order). Skipped for manual prev, and for a custom set (play-as-set / vibe set) the
+  // listener explicitly queued — those keep their order.
+  if (
+    aiRadioOn &&
+    dir === 1 &&
+    !(customQueue && currentTrackId && customQueue.some(t => t.id === currentTrackId))
+  ) {
+    void smartNext();
+    return;
+  }
   if (shuffleOn && dir === 1) {
     const others = TRACKS.filter(t => t.id !== currentTrackId);
     const next = others[Math.floor(Math.random() * others.length)];
     if (next) play(next);
     return;
   }
-  // Walk the catalog in canonical album order so playback is sequential by
-  // default — next flows into the next track of the album, then the next album.
-  // (Aeon's Choice stays a discovery rail; turn on Shuffle for random.)
-  const order = catalogOrderedTracks();
+  const order = playbackOrder(currentTrackId);
   const idx = order.findIndex(t => t.id === currentTrackId);
   const next = order[(idx + dir + order.length) % order.length];
   if (next) play(next);
+}
+
+// The vibe-SIMILAR "next" for AI Radio — the top /api/similar pick not played recently
+// (keeps the radio exploring). Shared by smartNext (what PLAYS) AND the np-panel UP NEXT
+// preview (what's SHOWN), so the preview always matches what will actually play. Fail-soft
+// → null (callers fall back to catalog order).
+// Prefetched AI-Radio next pick (warmed on play when AI Radio is on) — so advancing is
+// INSTANT (no /api/similar fetch after the track ends → no silent inter-track gap) and the
+// np-panel UP NEXT preview + the actual advance share the exact same pick.
+let aiRadioPrefetch: { forId: string; next: Track | null } | null = null;
+
+// The raw /api/similar pick (always fetches, prefers a not-recently-played track). Fail-soft.
+async function fetchSimilarNext(trackId: string): Promise<Track | null> {
+  try {
+    const r = await fetch(`/api/similar?track=${encodeURIComponent(trackId)}`);
+    if (r.ok) {
+      const d = (await r.json()) as { similar?: Array<{ id?: string }> };
+      const ids = Array.isArray(d.similar)
+        ? d.similar.map(s => s?.id).filter((x): x is string => !!x && TRACK_BY_ID.has(x) && x !== trackId)
+        : [];
+      const pick = ids.find(id => !recentTracks.includes(id)) ?? ids[0];
+      if (pick) return TRACK_BY_ID.get(pick) ?? null;
+    }
+  } catch {
+    /* fail-soft */
+  }
+  return null;
+}
+
+// The AI-Radio next for trackId — the prefetched pick if we have it (instant), else a fresh
+// fetch. Shared by smartNext (what PLAYS) + loadSegue (what's SHOWN) so they can't drift.
+async function pickSimilarNext(trackId: string): Promise<Track | null> {
+  if (aiRadioPrefetch?.forId === trackId) return aiRadioPrefetch.next;
+  return fetchSimilarNext(trackId);
+}
+
+// Warm the next pick WHILE the current track plays, so the advance finishes minutes before
+// the track ends → zero gap. Only runs when AI Radio is on.
+async function prefetchAiRadioNext(trackId: string): Promise<void> {
+  const next = await fetchSimilarNext(trackId);
+  if (currentTrackId === trackId) aiRadioPrefetch = { forId: trackId, next }; // ignore if track changed
+}
+
+// Flow to the most vibe-similar track. Fail-soft: any miss → catalog-order next (the
+// original behavior), so AI Radio can never dead-end playback.
+async function smartNext(): Promise<void> {
+  const cur = currentTrackId;
+  const catalogNext = (): void => {
+    const order = playbackOrder(cur);
+    const idx = order.findIndex(t => t.id === cur);
+    const next = order[(idx + 1 + order.length) % order.length];
+    if (next) play(next);
+  };
+  if (!cur) return catalogNext();
+  const pick = await pickSimilarNext(cur);
+  if (pick) play(pick);
+  else catalogNext();
+}
+
+function disableAiRadio(): void {
+  if (!aiRadioOn) return;
+  aiRadioOn = false;
+  persist(LS_KEYS.aiRadio, '0');
+  refreshAiRadioBtn();
+}
+
+// Shared by the transport button + the 'A' shortcut. Toggles AI Radio, turns shuffle off
+// (mutually exclusive), persists, and refreshes the np-panel UP NEXT so its preview
+// immediately matches (or reverts from) the AI-Radio flow.
+function toggleAiRadio(): void {
+  aiRadioOn = !aiRadioOn;
+  if (aiRadioOn && shuffleOn) {
+    shuffleOn = false;
+    persist(LS_KEYS.shuffle, '0');
+    refreshShuffleBtn();
+  }
+  persist(LS_KEYS.aiRadio, aiRadioOn ? '1' : '0');
+  refreshAiRadioBtn();
+  showToast(aiRadioOn ? '✦ AI Radio on — flowing to similar tracks' : 'AI Radio off');
+  // Warm (or clear) the next-pick prefetch immediately so a mid-track toggle is instant too.
+  aiRadioPrefetch = null;
+  if (aiRadioOn && currentTrackId) void prefetchAiRadioNext(currentTrackId);
+  if (npPanelOpen) void loadSegue(currentTrackId);
 }
 
 function setLoopMode(m: LoopMode) {
@@ -7087,6 +7655,13 @@ function refreshLoopBtn() {
 
 function refreshShuffleBtn() {
   $('#btnShuffle')?.classList.toggle('is-on', shuffleOn);
+}
+
+function refreshAiRadioBtn() {
+  const b = $('#btnAiRadio');
+  if (!b) return;
+  b.classList.toggle('is-on', aiRadioOn);
+  b.setAttribute('aria-pressed', aiRadioOn ? 'true' : 'false');
 }
 
 function setActiveSleepChip(value: string | null) {
@@ -7191,6 +7766,7 @@ function openLyricsFs() {
   el?.classList.add('is-open');
   document.documentElement.classList.add('is-lyrics-fs');
   refreshLyricsFs();
+  void loadFsMeaning(currentTrackId); // grounded "what it's really saying" (collapsed)
   ensureLyricsRendered();
   if (lyricsRaf === null) startKaraoke();
   // Re-fit on viewport resize so lines never wrap after a rotation/resize.
@@ -7247,6 +7823,12 @@ function refreshLyricsFs() {
 
 let currentQueueTab = 'up-next';
 let currentQueueFilter: { kind: string; value: string } | null = null;
+// Queue "AI" tab: genuinely-semantic grounded picks for the CURRENT track (from the
+// cached /api/similar engine), so the tab is real context-aware AI — not the global
+// popularity chart it used to duplicate. Client-cached per track; seq guards stale
+// async re-renders when the track/tab changes mid-flight.
+const queueSimilarCache = new Map<string, Array<{ id: string; why: string }>>();
+let queueSimilarSeq = 0;
 let queueIdleTimer: ReturnType<typeof setTimeout> | null = null;
 let queueIdleDeadline = 0;
 let queueIdleTicker: ReturnType<typeof setInterval> | null = null;
@@ -7328,10 +7910,8 @@ function renderQueueTab(tab: string, filter: { kind: string; value: string } | n
     else list = TRACKS.slice(0, 12);
     emptyMsg = 'No tracks queued.';
   } else if (tab === 'ai') {
-    list = aiPicks(10)
-      .map(p => TRACK_BY_ID.get(p.trackId))
-      .filter(Boolean) as Track[];
-    emptyMsg = 'AI picks warming up — play a few tracks and they appear here.';
+    renderAiQueueTab(body);
+    return;
   } else if (tab === 'recent') {
     list = recentTracks.map(id => TRACK_BY_ID.get(id)).filter(Boolean) as Track[];
     emptyMsg = 'Tracks you played will appear here.';
@@ -7395,17 +7975,86 @@ function renderQueueGroupedView(
     <ul class="queue-list" role="list">${rows}</ul>`;
 }
 
-function renderQueueRow(t: Track, showRank: boolean): string {
+// The Queue "AI" tab, made genuinely context-aware: lead with grounded semantic picks
+// for the CURRENT track (the cached /api/similar engine, each with its "why"), then
+// honest popularity fill. Paints popularity INSTANTLY (never blocks/empties), fetches
+// the grounded picks, and upgrades in place — fail-soft (a failed fetch = popularity
+// only). Client-cached per track; a seq guard drops a stale async re-render.
+function renderAiQueueTab(body: HTMLElement): void {
+  const pop = aiPicks(10)
+    .map(p => TRACK_BY_ID.get(p.trackId))
+    .filter(Boolean) as Track[];
+  const cur = currentTrackId ? TRACK_BY_ID.get(currentTrackId) : null;
+
+  const paint = (similar: Array<{ id: string; why: string }>): void => {
+    const sim = similar
+      .map(s => ({ t: TRACK_BY_ID.get(s.id), why: s.why }))
+      .filter(x => x.t && x.t.id !== currentTrackId) as Array<{ t: Track; why: string }>;
+    const simIds = new Set(sim.map(x => x.t.id));
+    const rest = pop.filter(t => !simIds.has(t.id) && t.id !== currentTrackId);
+    const parts: string[] = [];
+    if (cur && sim.length) {
+      parts.push(
+        `<p class="queue-sect queue-sect--ai">✦ Because you're playing <b>${escapeHtml(cur.title)}</b></p>`,
+        `<ul class="queue-list" role="list">${sim.map(x => renderQueueRow(x.t, false, x.why)).join('')}</ul>`
+      );
+    }
+    if (rest.length) {
+      parts.push(
+        `<p class="queue-sect">${cur && sim.length ? 'Popular now' : 'Most played'}</p>`,
+        `<ul class="queue-list" role="list">${rest
+          .slice(0, cur && sim.length ? 8 : 10)
+          .map(t => renderQueueRow(t, true))
+          .join('')}</ul>`
+      );
+    }
+    body.innerHTML =
+      parts.join('') ||
+      `<p class="queue-panel__empty">AI picks warming up — play a track and they appear here.</p>`;
+  };
+
+  if (!cur) {
+    paint([]);
+    return;
+  }
+  const cached = queueSimilarCache.get(cur.id);
+  if (cached) {
+    paint(cached);
+    return;
+  }
+  paint([]); // instant popularity paint; grounded picks layer in when they land
+  const seq = ++queueSimilarSeq;
+  fetch(`/api/similar?track=${encodeURIComponent(cur.id)}`)
+    .then(r => (r.ok ? r.json() : null))
+    .then((d: unknown) => {
+      const arr = (d as { similar?: Array<{ id?: string; why?: string }> } | null)?.similar;
+      const sim = Array.isArray(arr)
+        ? arr.filter((s): s is { id: string; why: string } => !!s?.id && !!s?.why)
+        : [];
+      if (!sim.length) return;
+      queueSimilarCache.set(cur.id, sim);
+      // Only upgrade if the user is still on the AI tab + the same track is playing.
+      if (seq === queueSimilarSeq && currentQueueTab === 'ai' && currentTrackId === cur.id) paint(sim);
+    })
+    .catch(() => {});
+}
+
+function renderQueueRow(t: Track, showRank: boolean, why?: string): string {
   const album = ALBUM_BY_ID.get(t.album);
   const plays = playCounts.get(t.id) ?? 0;
   const isCurrent = t.id === currentTrackId;
   const cover = album?.cover ?? '/art/cover-panda-desiiignare.jpg';
   const rankAttr = showRank ? `data-q-rank="1"` : '';
+  // A grounded "why" (from /api/similar) replaces the album·vibe sub — it's the
+  // semantic reason this track was picked, the whole point of a real AI tab.
+  const sub = why
+    ? `<span class="queue-row__sub queue-row__why">${escapeHtml(why)}</span>`
+    : `<span class="queue-row__sub">${escapeHtml(album?.name ?? 'bZ')} · ${escapeHtml(t.vibe)}</span>`;
   return `<li><button class="queue-row${isCurrent ? ' is-current' : ''}" data-q-track="${escapeHtml(t.id)}" type="button" ${rankAttr}>
     <img src="${cover}" alt="" width="44" height="44" loading="lazy" />
     <span class="queue-row__body">
       <span class="queue-row__title">${escapeHtml(t.title)}</span>
-      <span class="queue-row__sub">${escapeHtml(album?.name ?? 'bZ')} · ${escapeHtml(t.vibe)}</span>
+      ${sub}
     </span>
     ${isCurrent ? '<span class="queue-row__now" aria-label="Now playing">▶</span>' : ''}
     ${plays > 0 && !isCurrent ? `<span class="queue-row__plays" aria-label="${plays} plays">${plays}×</span>` : ''}
@@ -7496,6 +8145,12 @@ function maybeShowInstallBanner() {
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+function bindNetworkState() {
+  window.addEventListener('offline', () => updateNetBanner(false));
+  window.addEventListener('online', () => updateNetBanner(true));
+  updateNetBanner(false); // show immediately if the page loaded while offline
 }
 
 function bindInstallPrompt() {
@@ -7642,18 +8297,152 @@ function applyAlbumPalette(track: Track) {
 }
 
 /** Filters tracks by title, vibe, album name, or lyrics content. */
+// Cmd+K search SSOT: the exact track rows currently rendered (literal matches
+// + AI vibe picks, in render order). searchMove / searchCommit / result clicks
+// all index into THIS, so AI-augmented rows stay keyboard- and click-consistent.
+let searchRows: Track[] = [];
+let searchLiteral: Track[] = [];
+let searchAiPicks: Array<{ track: Track; why: string }> = [];
+let vibeTimer: number | null = null;
+let vibeController: AbortController | null = null;
+
+// Lowercased search text per track (title + vibe + album + all lyrics), built
+// ONCE on first use + memoized. The old filterTracks re-lowercased every track's
+// full lyrics array on EVERY keystroke, which drove search-typing INP to
+// ~144-216ms (over the 100ms target). Now a keystroke is just a substring scan
+// of the cached blob — the expensive lowercasing happens once per track.
+interface TrackSearchFields {
+  blob: string; // title+vibe+album [+ lyric words once enriched], lowercased
+  title: string;
+  vibe: string;
+  album: string;
+  base: string; // title+vibe+album only — so lyric enrichment is idempotent
+}
+const trackSearchFields = new Map<string, TrackSearchFields>();
+function searchFields(t: Track): TrackSearchFields {
+  let f = trackSearchFields.get(t.id);
+  if (f === undefined) {
+    const title = t.title.toLowerCase();
+    const vibe = t.vibe.toLowerCase();
+    const album = (ALBUM_BY_ID.get(t.album)?.name ?? '').toLowerCase();
+    const base = `${title} ${vibe} ${album}`;
+    f = { title, vibe, album, base, blob: base };
+    trackSearchFields.set(t.id, f);
+  }
+  return f;
+}
+
+// Lyrics live in a lazy chunk (LCP split — not in the eager bundle). Enrich every
+// cached blob with the track's cleaned lyric WORDS once, off the critical path (on
+// search-open idle), so lyric-CONTENT search still works. Section markers
+// ('**[Chorus]**' etc.) are structure, not words — dropped (they polluted
+// "chorus"/"verse" to 33/56 hits); markdown emphasis stripped. Fail-soft.
+let lyricsEnriched = false;
+// Case-preserved cleaned lyric lines per track (populated by enrichSearchLyrics) —
+// powering "search a lyric → jump to that moment": the matched line is shown in the
+// result and selecting it seeks playback to where that line is sung.
+const searchLyricLines = new Map<string, string[]>();
+
+// The first cleaned lyric line containing the query — the moment a lyric-content
+// search hit. null when the query isn't inside a single line (e.g. it spanned a
+// line break in the joined blob) → the row falls back to a normal metadata sub.
+function matchedLyricLine(trackId: string, q: string): string | null {
+  const lines = searchLyricLines.get(trackId);
+  if (!lines) return null;
+  const ql = q.toLowerCase();
+  return lines.find(l => l.toLowerCase().includes(ql)) ?? null;
+}
+
+// Escape, then wrap the case-insensitive query hit in <mark> — each slice escaped
+// independently so the splice stays correct even with HTML-special chars present.
+function highlightQuery(text: string, q: string): string {
+  if (!q) return escapeHtml(text);
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return escapeHtml(text);
+  return (
+    escapeHtml(text.slice(0, i)) +
+    '<mark class="cmdk__hl">' +
+    escapeHtml(text.slice(i, i + q.length)) +
+    '</mark>' +
+    escapeHtml(text.slice(i + q.length))
+  );
+}
+
+// A ~64-char window centered on the match so a long line never blows the row.
+function lyricSnippetWindow(line: string, q: string, max = 64): string {
+  if (line.length <= max) return line;
+  const i = line.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return line.slice(0, max).trim() + '…';
+  const pad = Math.max(0, Math.floor((max - q.length) / 2));
+  const end = Math.min(line.length, Math.max(0, i - pad) + max);
+  const start = Math.max(0, end - max);
+  return (start > 0 ? '…' : '') + line.slice(start, end).trim() + (end < line.length ? '…' : '');
+}
+
+// Arm the lyric-seek before a search selection plays: remember the query ONLY when
+// THIS track matched on a lyric line (not its title/album/vibe).
+function armLyricSeekIfLyricMatch(t: Track): void {
+  const q = ($('#cmdkInput') as HTMLInputElement | null)?.value.toLowerCase().trim() ?? '';
+  pendingLyricSeekQuery = q && !searchFields(t).base.includes(q) && matchedLyricLine(t.id, q) ? q : null;
+}
+
+// Seek the audio to `time`, waiting for metadata if the element just started.
+function seekAudioWhenReady(time: number): void {
+  const a = engine.audio;
+  const doSeek = () => {
+    a.currentTime = Math.min(time, a.duration || time);
+  };
+  if (a.readyState >= 1 && (a.duration || 0) > 0) doSeek();
+  else {
+    const onMeta = () => {
+      a.removeEventListener('loadedmetadata', onMeta);
+      doSeek();
+    };
+    a.addEventListener('loadedmetadata', onMeta);
+  }
+}
+
+async function enrichSearchLyrics(): Promise<void> {
+  if (lyricsEnriched) return;
+  lyricsEnriched = true;
+  try {
+    const { STATIC_LYRICS } = await import('./lyrics-static');
+    for (const t of TRACKS) {
+      const f = searchFields(t);
+      // Case-preserved cleaned lines (markers dropped, markdown stripped) power the
+      // "jump to the lyric moment" snippet + seek; the lowercased join feeds the
+      // search blob from the SAME source so display + search can never drift.
+      const lines = (STATIC_LYRICS[t.id] ?? [])
+        .filter(l => !/^\s*\*{0,2}\[[^\]]*\]\*{0,2}\s*$/.test(l))
+        .map(l => l.replace(/[*_`#]/g, '').trim())
+        .filter(Boolean);
+      searchLyricLines.set(t.id, lines);
+      f.blob = `${f.base} ${lines.join(' ').toLowerCase()}`;
+    }
+  } catch {
+    lyricsEnriched = false; // allow retry on the next search-open
+  }
+}
 function filterTracks(query: string): Track[] {
   if (!query.trim()) return [...TRACKS];
   const q = query.toLowerCase().trim();
-  return TRACKS.filter(t => {
-    const album = ALBUM_BY_ID.get(t.album);
-    return (
-      t.title.toLowerCase().includes(q) ||
-      t.vibe.toLowerCase().includes(q) ||
-      (album?.name.toLowerCase().includes(q) ?? false) ||
-      t.lyrics.some(l => l.toLowerCase().includes(q))
-    );
-  });
+  // Fast-match via the cached blob, then RANK by WHERE the query hits so the
+  // 24-row render cap surfaces the most RELEVANT tracks — a title match (esp. a
+  // prefix) beats a mere lyric mention — instead of just the first matches in
+  // catalog order. All fields are precomputed-lowercased, so scoring is cheap.
+  const scored: Array<{ t: Track; score: number; idx: number }> = [];
+  for (let i = 0; i < TRACKS.length; i++) {
+    const t = TRACKS[i];
+    const f = searchFields(t);
+    if (!f.blob.includes(q)) continue;
+    let score = 1; // matched somewhere (at least a lyric line)
+    if (f.vibe.includes(q)) score = 3;
+    if (f.album.includes(q)) score = Math.max(score, 4);
+    if (f.title.includes(q)) score = Math.max(score, f.title.startsWith(q) ? 10 : 7);
+    scored.push({ t, score, idx: i });
+  }
+  scored.sort((a, b) => b.score - a.score || a.idx - b.idx); // best first, stable
+  return scored.map(s => s.t);
 }
 
 function filterContentPages(
@@ -7669,27 +8458,83 @@ function filterContentPages(
   }).map(p => ({ slug: p.slug, title: p.title, sub: p.description, ogImage: p.ogImage }));
 }
 
-function renderSearchResults(tracks: Track[]) {
+function trackRowHtml(t: Track, idx: number, sub: string, badge: string): string {
+  const album = ALBUM_BY_ID.get(t.album);
+  const active = idx === searchActiveIdx;
+  const playingBadge =
+    t.id === currentTrackId ? '<span class="cmdk__item-badge cmdk__item-badge--inline">playing</span>' : '';
+  const plays = playCounts.get(t.id) ?? 0;
+  const playsBadge = `<span class="cmdk__item-plays" data-plays="${t.id}" aria-label="${plays} plays"${plays === 0 ? ' hidden' : ''}><svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-plays-num="${t.id}">${plays}</span></span>`;
+  return `<div class="cmdk__item${active ? ' cmdk__item--active' : ''}" data-idx="${idx}" role="option" aria-selected="${active ? 'true' : 'false'}" tabindex="-1">
+      <img class="cmdk__item-cover" src="${album?.cover ?? '/art/cover-panda-desiiignare.jpg'}" alt="" width="40" height="40" loading="lazy" />
+      <div class="cmdk__item-body">
+        <div class="cmdk__item-title"><span class="cmdk__item-title-text">${escapeHtml(t.title)}</span>${playingBadge}${badge}</div>
+        <div class="cmdk__item-sub">${sub}</div>
+      </div>
+      ${playsBadge}
+    </div>`;
+}
+
+// Example queries shown in the empty search state — each showcases a capability users
+// don't discover from a "Search tracks" box: NL mood/vibe (→ /api/vibe AI picks), a
+// theme/scripture query, and a lyric phrase (→ the lyric-moment jump). Grounded in the
+// real catalog's gospel-rap world so the demo returns strong results.
+const SEARCH_SUGGESTIONS = [
+  'late night prayer',
+  'something triumphant',
+  'scripture about forgiveness',
+  'mercy at the checkpoint',
+  'feeling low, need hope'
+];
+
+function renderSearchResults(tracks: Track[], aiPicks: Array<{ track: Track; why: string }> = []) {
   const results = $('#cmdkResults');
   const empty = $('#cmdkEmpty') as HTMLElement | null;
   const count = $('#cmdkCount');
   if (!results || !empty || !count) return;
   const input = $('#cmdkInput') as HTMLInputElement | null;
   const pages = filterContentPages(input?.value ?? '');
-  if (!tracks.length && !pages.length) {
-    results.innerHTML = '';
-    empty.hidden = false;
+  // AI picks already surfaced by the literal filter are redundant — drop them.
+  const ai = aiPicks.filter(p => !tracks.some(t => t.id === p.track.id));
+  // Cap the rendered track rows — an empty/short query matches the whole catalog,
+  // and rebuilding 40-50 image rows per keystroke was the search-typing INP cost.
+  // 24 covers the common refined case; the count shows the true total so the user
+  // knows to narrow. Keyboard nav + re-render use the capped set so indices align.
+  const SEARCH_RENDER_CAP = 24;
+  const totalTracks = tracks.length;
+  const shownTracks = totalTracks > SEARCH_RENDER_CAP ? tracks.slice(0, SEARCH_RENDER_CAP) : tracks;
+  // SSOT for keyboard nav + commit + click: literal rows first, AI rows after
+  // (appending keeps literal indices stable if AI resolves mid-arrow).
+  searchLiteral = shownTracks;
+  searchAiPicks = ai;
+  searchRows = [...shownTracks, ...ai.map(p => p.track)];
+  if (!totalTracks && !pages.length && !ai.length) {
+    // No-match recovery launchpad — a dead-end query is NOT a dead end: offer the
+    // same clickable vibe/mood/lyric starters the empty state shows (first-time-
+    // excellence: every state orients + offers an obvious next action). The chips
+    // fill + run the query via the delegated .cmdk__suggest-chip handler. Richer
+    // than the bare "No tracks found", so hide that element.
+    empty.hidden = true;
     count.textContent = '0 results';
     searchActiveIdx = -1;
+    const q = escapeHtml((input?.value ?? '').trim());
+    results.innerHTML = `<div class="cmdk__suggest"><div class="cmdk__group">No match for &ldquo;${q}&rdquo; — try a vibe, mood, or lyric</div><div class="cmdk__suggest-chips">${SEARCH_SUGGESTIONS.map(
+      s =>
+        `<button type="button" class="cmdk__suggest-chip" data-suggest="${escapeHtml(s)}">${escapeHtml(s)}</button>`
+    ).join('')}</div></div>`;
     return;
   }
   empty.hidden = true;
-  const parts: string[] = [];
-  parts.push(`${tracks.length} track${tracks.length !== 1 ? 's' : ''}`);
+  const parts: string[] = [
+    `${totalTracks} track${totalTracks !== 1 ? 's' : ''}${
+      totalTracks > SEARCH_RENDER_CAP ? ` · top ${SEARCH_RENDER_CAP}` : ''
+    }`
+  ];
   if (pages.length) parts.push(`${pages.length} page${pages.length !== 1 ? 's' : ''}`);
+  if (ai.length) parts.push(`${ai.length} vibe pick${ai.length !== 1 ? 's' : ''}`);
   count.textContent = parts.join(' · ');
   if (searchActiveIdx < 0) searchActiveIdx = 0;
-  searchActiveIdx = Math.min(searchActiveIdx, tracks.length - 1);
+  searchActiveIdx = Math.min(searchActiveIdx, searchRows.length - 1);
   // Content pages first (so a user typing "theology" hits the page, not
   // a track that happens to mention it)
   const pagesHtml = pages.length
@@ -7709,37 +8554,124 @@ function renderSearchResults(tracks: Track[]) {
         .join('') +
       (tracks.length ? `<div class="cmdk__group">tracks</div>` : '')
     : '';
+  const sq = (input?.value ?? '').toLowerCase().trim();
+  const tracksHtml = shownTracks
+    .map((t, i) => {
+      const album = ALBUM_BY_ID.get(t.album);
+      // A lyric-ONLY match (query not in title/vibe/album) → surface the lyric
+      // line it hit + a "↳ jump" badge; selecting it seeks playback to that moment.
+      const line = sq && !searchFields(t).base.includes(sq) ? matchedLyricLine(t.id, sq) : null;
+      const sub = line
+        ? `<span class="cmdk__item-lyric">♪ ${highlightQuery(lyricSnippetWindow(line, sq), sq)}</span>`
+        : `${escapeHtml(album?.name ?? 'bZ')} · ${escapeHtml(t.vibe)}`;
+      const badge = line
+        ? '<span class="cmdk__item-badge cmdk__item-badge--inline cmdk__item-badge--jump">↳ jump</span>'
+        : '';
+      return trackRowHtml(t, i, sub, badge);
+    })
+    .join('');
+  // AI group: heading + option rows live INSIDE the listbox; the "Play as a set"
+  // BUTTON must live OUTSIDE it (a listbox may only own option/group children), so
+  // it's rendered after the listbox as a separate action (a11y: no non-option
+  // interactive content inside role=listbox).
+  const aiGroupHtml = ai.length
+    ? `<div class="cmdk__group cmdk__group--ai">AI vibe picks</div>` +
+      ai
+        .map((p, j) =>
+          trackRowHtml(
+            p.track,
+            shownTracks.length + j,
+            `<span class="cmdk__why">${escapeHtml(p.why)}</span>`,
+            '<span class="cmdk__item-badge cmdk__item-badge--inline cmdk__item-badge--ai">AI</span>'
+          )
+        )
+        .join('')
+    : '';
+  const aiSetBtnHtml = ai.length
+    ? `<div class="cmdk__ai-action"><button type="button" class="cmdk__set-btn" aria-label="Play these ${ai.length} tracks as a set">▶ Play as a set</button></div>`
+    : '';
+  // Empty-state launchpad: when nothing's typed, surface the search's SUPER-powers —
+  // NL vibe/mood + lyric search (otherwise invisible; users just type a title). Clicking
+  // a chip fills + runs the query (incl. the /api/vibe AI augmentation), demonstrating it.
+  const suggestHtml = sq
+    ? ''
+    : `<div class="cmdk__suggest"><div class="cmdk__group">✦ Try a vibe, mood, or lyric</div><div class="cmdk__suggest-chips">${SEARCH_SUGGESTIONS.map(
+        q =>
+          `<button type="button" class="cmdk__suggest-chip" data-suggest="${escapeHtml(q)}">${escapeHtml(q)}</button>`
+      ).join('')}</div></div>`;
+  // Option rows live in an INNER listbox so the suggest chips (above) + the AI
+  // "Play as a set" action (below) stay OUT of the listbox — a listbox may only own
+  // option/group children (fixes a serious axe aria-required-children). The
+  // #cmdkResults click delegate is unchanged: everything is still inside #cmdkResults.
   results.innerHTML =
-    pagesHtml +
-    tracks
-      .map((t, i) => {
-        const album = ALBUM_BY_ID.get(t.album);
-        // Playing badge moved INLINE next to the title (was floating at the
-        // far-right of the row, visually orphaned from the track it labels).
-        const playingBadge =
-          t.id === currentTrackId
-            ? '<span class="cmdk__item-badge cmdk__item-badge--inline">playing</span>'
-            : '';
-        const plays = playCounts.get(t.id) ?? 0;
-        const playsBadge = `<span class="cmdk__item-plays" data-plays="${t.id}" aria-label="${plays} plays"${plays === 0 ? ' hidden' : ''}><svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-plays-num="${t.id}">${plays}</span></span>`;
-        return `<div class="cmdk__item${i === searchActiveIdx ? ' cmdk__item--active' : ''}" data-idx="${i}" role="option" aria-selected="${i === searchActiveIdx ? 'true' : 'false'}" tabindex="-1">
-      <img class="cmdk__item-cover" src="${album?.cover ?? '/art/cover-panda-desiiignare.jpg'}" alt="" width="40" height="40" loading="lazy" />
-      <div class="cmdk__item-body">
-        <div class="cmdk__item-title"><span class="cmdk__item-title-text">${escapeHtml(t.title)}</span>${playingBadge}</div>
-        <div class="cmdk__item-sub">${escapeHtml(album?.name ?? 'bZ')} · ${escapeHtml(t.vibe)}</div>
-      </div>
-      ${playsBadge}
-    </div>`;
-      })
-      .join('');
+    suggestHtml +
+    `<div id="cmdkListbox" role="listbox" aria-label="Search results">${pagesHtml}${tracksHtml}${aiGroupHtml}</div>` +
+    aiSetBtnHtml;
 }
 
-function openSearch() {
+function openSearch(preset?: { query: string; tracks: Track[] }) {
   searchOpen = true;
   $('#cmdk')?.classList.add('is-open');
   searchActiveIdx = 0;
-  renderSearchResults(filterTracks(''));
-  requestAnimationFrame(() => ($('#cmdkInput') as HTMLInputElement | null)?.focus());
+  // A preset (e.g. tapping a vibe tag) opens the palette already showing a
+  // curated set — reflect it in the input so the user can refine by typing.
+  const presetInput = $('#cmdkInput') as HTMLInputElement | null;
+  if (preset && presetInput) presetInput.value = preset.query;
+  // Defer the initial result render one frame so OPENING the palette is instant
+  // — the overlay shows + animates in immediately; the list paints next frame,
+  // off the open-click's INP critical path. (Measured ~184ms open → the render
+  // was the cost.) Focus moves with it, imperceptibly (~16ms later).
+  requestAnimationFrame(() => {
+    renderSearchResults(preset ? preset.tracks : filterTracks(''));
+    ($('#cmdkInput') as HTMLInputElement | null)?.focus();
+  });
+  // Warm the lowercased search blobs off the critical path (on idle, after focus)
+  // so the FIRST keystroke doesn't pay the one-time build cost mid-typing.
+  const warmBlobs = () => {
+    for (const t of TRACKS) searchFields(t);
+    // Lazy-load the lyrics chunk + fold lyric words into the blobs so
+    // lyric-content search works (off the eager bundle — LCP).
+    void enrichSearchLyrics();
+  };
+  const ric = (
+    window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
+  ).requestIdleCallback;
+  if (ric) ric(warmBlobs, { timeout: 500 });
+  else setTimeout(warmBlobs, 50);
+}
+
+// Tap a vibe tag → open the search showing every track that shares that
+// AI-derived tag (grounded via tracksByTag — instant, no network, the AI's own
+// categorization made navigable). Turns the hero's decorative mood/genre/theme/
+// place chips into a real exploration tool. Fail-soft: no matches → no-op.
+function exploreTag(label: string) {
+  const tag = label.trim();
+  if (!tag) return;
+  let ids = tracksByTag(tag);
+  // Order the co-tagged set by RELEVANCE to what's playing — shared AI-tag count
+  // (+ same-album bonus) — so for a big tag (12/25 explorable tags exceed the
+  // 24-row render cap) the shown "top 24" surfaces the most related tag-mates,
+  // not just catalog order. Exclude the current track ("explore" = find OTHERS).
+  // Fail-soft to catalog order when there's no current track to rank against.
+  const curTags = currentTrackId ? getTrackTags(currentTrackId) : undefined;
+  if (curTags) {
+    const curSet = new Set([...curTags.moods, ...curTags.themes, ...curTags.genres, ...curTags.places]);
+    const curAlbum = TRACK_BY_ID.get(currentTrackId!)?.album;
+    ids = ids
+      .filter(id => id !== currentTrackId)
+      .map(id => {
+        const tg = getTrackTags(id);
+        const shared = tg
+          ? [...tg.moods, ...tg.themes, ...tg.genres, ...tg.places].filter(x => curSet.has(x)).length
+          : 0;
+        return { id, score: shared + (TRACK_BY_ID.get(id)?.album === curAlbum ? 1 : 0) };
+      })
+      .sort((a, b) => b.score - a.score) // V8 sort is stable → ties keep catalog order
+      .map(x => x.id);
+  }
+  const tracks = ids.map(id => TRACK_BY_ID.get(id)).filter((t): t is Track => !!t);
+  if (!tracks.length) return;
+  openSearch({ query: tag, tracks });
 }
 
 function closeSearch() {
@@ -7750,22 +8682,248 @@ function closeSearch() {
 }
 
 function searchMove(dir: 1 | -1) {
-  const input = $('#cmdkInput') as HTMLInputElement | null;
-  const tracks = filterTracks(input?.value ?? '');
-  if (!tracks.length) return;
-  searchActiveIdx = (searchActiveIdx + dir + tracks.length) % tracks.length;
-  renderSearchResults(tracks);
+  if (!searchRows.length) return;
+  searchActiveIdx = (searchActiveIdx + dir + searchRows.length) % searchRows.length;
+  renderSearchResults(searchLiteral, searchAiPicks);
   $('#cmdkResults .cmdk__item--active')?.scrollIntoView({ block: 'nearest' });
 }
 
 function searchCommit() {
-  const input = $('#cmdkInput') as HTMLInputElement | null;
-  const tracks = filterTracks(input?.value ?? '');
-  const t = tracks[Math.max(0, searchActiveIdx)];
+  const t = searchRows[Math.max(0, searchActiveIdx)];
   if (t) {
+    armLyricSeekIfLyricMatch(t);
     closeSearch();
     play(t);
   }
+}
+
+// AI vibe augmentation for Cmd+K — debounced, cancellable, grounded, fail-soft.
+// Fires only when the query reads like a MOOD (multi-word, or the literal
+// filter is thin) so we never run an LLM on a plain title prefix. Literal
+// results already painted; this layers AI-ranked picks on top (ai-first-search).
+// Play the current AI vibe picks as an ordered set — next/prev walk them in
+// order (via customQueue) until the listener steps outside the set. Turns the
+// vibe matcher into a generative playlist with zero new UI surface.
+function playVibeSet(): void {
+  const tracks = searchAiPicks.map(p => p.track);
+  if (!tracks.length) return;
+  customQueue = tracks;
+  if (shuffleOn) {
+    shuffleOn = false;
+    persist(LS_KEYS.shuffle, '0');
+    refreshShuffleBtn();
+  }
+  closeSearch();
+  const first = tracks[0];
+  if (first) play(first);
+}
+
+function maybeVibeSearch(query: string, literal: Track[]) {
+  const q = query.trim();
+  if (vibeTimer !== null) clearTimeout(vibeTimer);
+  if (vibeController) vibeController.abort();
+  const vibey = q.length >= 4 && (q.split(/\s+/).length >= 2 || literal.length < 3);
+  if (!vibey) return;
+  const count = $('#cmdkCount');
+  if (count)
+    count.textContent = literal.length ? `${count.textContent ?? ''} · matching vibe…` : 'matching vibe…';
+  vibeTimer = window.setTimeout(() => {
+    const controller = new AbortController();
+    vibeController = controller;
+    void (async () => {
+      try {
+        const r = await fetch(`/api/vibe?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+        const d = (await r.json()) as { picks?: Array<{ id: string; why: string }> };
+        const input = $('#cmdkInput') as HTMLInputElement | null;
+        // Ignore stale responses + ground every id against the real catalog:
+        // the AI never conjures a track that isn't in TRACKS.
+        if (!input || input.value.trim() !== q) return;
+        const picks = (d.picks ?? [])
+          .map(p => {
+            const track = TRACKS.find(t => t.id === p.id);
+            return track ? { track, why: p.why } : null;
+          })
+          .filter((p): p is { track: Track; why: string } => p !== null);
+        renderSearchResults(filterTracks(q), picks);
+      } catch {
+        /* fail-soft — keyword results stand */
+      }
+    })();
+  }, 450);
+}
+
+// Tokenize the attempted (404) URL slug into lowercased word tokens — e.g.
+// "/canopy/bermuda-prophcy" → ["canopy","bermuda","prophcy"]. Stopwords + the
+// junk words people append are dropped so the signal is the track/album name.
+const NFB_STOP = new Set([
+  'the',
+  'a',
+  'an',
+  'of',
+  'to',
+  'and',
+  'track',
+  'album',
+  'song',
+  'bz',
+  'page',
+  'real',
+  'not',
+  'this',
+  'is'
+]);
+function slugTokens(pathname: string): string[] {
+  return pathname
+    .toLowerCase()
+    .replace(/[^a-z0-9/]+/g, ' ')
+    .split(/[/\s]+/)
+    .filter(w => w.length >= 2 && !NFB_STOP.has(w));
+}
+
+// Tiny bounded Levenshtein (the catalog is small + tokens short) so a typo'd
+// slug ("prophcy") still finds its track ("prophecy").
+function nfbEditDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > 3) return 99;
+  const d = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const tmp = d[j];
+      d[j] = a[i - 1] === b[j - 1] ? prev : Math.min(prev, d[j - 1], d[j]) + 1;
+      prev = tmp;
+    }
+  }
+  return d[n];
+}
+
+// Score every REAL track by how well the attempted slug's tokens overlap its
+// title / vibe / album / id (with light typo tolerance). GROUNDED — only real
+// catalog tracks are ever suggested. Returns the best few, strongest first.
+function closestTracksForSlug(pathname: string, limit = 3): Track[] {
+  const tokens = slugTokens(pathname);
+  if (!tokens.length) return [];
+  const scored = TRACKS.map(t => {
+    const album = ALBUM_BY_ID.get(t.album);
+    const hayWords = `${t.title} ${t.vibe} ${album?.name ?? ''} ${t.id} ${t.album}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+    let score = 0;
+    for (const tok of tokens) {
+      let best = 0;
+      for (const w of hayWords) {
+        if (w === tok) best = Math.max(best, 3);
+        else if (w.length >= 3 && (w.includes(tok) || tok.includes(w))) best = Math.max(best, 2);
+        else if (tok.length >= 4 && nfbEditDistance(tok, w) <= Math.max(1, Math.floor(tok.length / 4)))
+          best = Math.max(best, 2);
+      }
+      score += best;
+    }
+    return { t, score };
+  }).filter(s => s.score > 0);
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map(s => s.t);
+}
+
+// Friendly 404 banner — the worker serves the SPA shell with a 404 status +
+// window.__IS_404 on a mistyped/retired URL. Rather than a dead-end, the bad
+// URL's slug is a strong intent signal: surface the closest REAL track with a
+// one-tap ▶ play (deterministic + instant + grounded), then let the AI vibe
+// matcher refine it in the background (hybrid — deterministic first, AI layered
+// on, never blocks). DOM-built (no innerHTML) for Trusted Types safety.
+function showNotFoundBanner(): void {
+  if (document.querySelector('.notfound-banner')) return;
+  const el = document.createElement('div');
+  el.className = 'notfound-banner';
+  el.setAttribute('role', 'status');
+  const dot = document.createElement('span');
+  dot.className = 'notfound-banner__dot';
+  dot.setAttribute('aria-hidden', 'true');
+  const text = document.createElement('span');
+  text.className = 'notfound-banner__text';
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.className = 'notfound-banner__x';
+  x.setAttribute('aria-label', 'Dismiss');
+  x.textContent = '✕';
+
+  const dismiss = (): void => {
+    el.classList.remove('is-in');
+    window.setTimeout(() => el.remove(), 400);
+  };
+
+  const matches = closestTracksForSlug(location.pathname);
+  const best = matches[0];
+
+  el.appendChild(dot);
+  el.appendChild(text);
+
+  if (best) {
+    text.textContent = 'That page slipped the net — did you mean';
+    let target = best;
+    const suggest = document.createElement('button');
+    suggest.type = 'button';
+    suggest.className = 'notfound-banner__suggest';
+    const label = (t: Track, why?: string): void => {
+      suggest.replaceChildren();
+      const play = document.createElement('span');
+      play.className = 'notfound-banner__play';
+      play.setAttribute('aria-hidden', 'true');
+      play.textContent = '▶';
+      const name = document.createElement('span');
+      name.className = 'notfound-banner__sg-title';
+      name.textContent = t.title;
+      suggest.appendChild(play);
+      suggest.appendChild(name);
+      if (why) {
+        const w = document.createElement('span');
+        w.className = 'notfound-banner__why';
+        w.textContent = why;
+        suggest.appendChild(w);
+      }
+      suggest.setAttribute('aria-label', `Play ${t.title}${why ? ' — ' + why : ''}`);
+    };
+    label(target);
+    suggest.addEventListener('click', () => {
+      dismiss();
+      void play(target);
+    });
+    el.appendChild(suggest);
+
+    // AI refinement — fire the grounded vibe matcher with the slug words; if it
+    // returns a REAL catalog pick, upgrade the suggestion to it + its "why".
+    const q = slugTokens(location.pathname).join(' ');
+    if (q.length >= 4) {
+      void (async () => {
+        try {
+          const r = await fetch(`/api/vibe?q=${encodeURIComponent(q)}`);
+          const d = (await r.json()) as { picks?: Array<{ id: string; why: string }> };
+          if (!document.body.contains(suggest)) return; // dismissed meanwhile
+          const pick = (d.picks ?? [])
+            .map(p => ({ track: TRACKS.find(t => t.id === p.id), why: p.why }))
+            .find((p): p is { track: Track; why: string } => !!p.track);
+          if (pick) {
+            target = pick.track;
+            label(pick.track, pick.why);
+          }
+        } catch {
+          /* fail-soft — the deterministic match stands */
+        }
+      })();
+    }
+  } else {
+    text.textContent = "That page slipped the net — but you're on the player. Press play.";
+  }
+
+  el.appendChild(x);
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('is-in'));
+  x.addEventListener('click', dismiss);
+  window.setTimeout(dismiss, best ? 14000 : 9000);
 }
 
 function showWisdomToast(track: Track) {
@@ -7785,6 +8943,21 @@ function showWisdomToast(track: Track) {
 }
 
 // ── AI "story behind the song" liner note ────────────────────────────────────
+// ── Screen-reader notification for async AI content (WCAG 2.1 SC 4.1.3) ───────
+// The np-panel's grounded AI reads (liner / meaning / wisdom) land ~1-3s AFTER
+// the panel opens, so a screen-reader user who already explored the panel never
+// learns the insights arrived. Announce ONCE per track (the first async read to
+// land fires it) via the always-present polite live region #npPanelAiStatus
+// (sr-only, NOT display:none — a display:none live region isn't in the a11y tree
+// so revealed content wouldn't announce reliably).
+let aiInsightsAnnouncedId = '';
+function announceAiInsights(trackId: string | null): void {
+  if (!trackId || trackId !== currentTrackId || trackId === aiInsightsAnnouncedId) return;
+  aiInsightsAnnouncedId = trackId;
+  const el = $('#npPanelAiStatus') as HTMLElement | null;
+  if (el) el.textContent = 'AI insights for this track have loaded below.';
+}
+
 // Lazily fetched per track from /api/liner (Workers AI, KV-cached server-side),
 // memoized client-side, and fail-soft — if generation errors the panel simply
 // shows no liner. Rendered below the wisdom line in the now-playing panel.
@@ -7813,9 +8986,488 @@ async function loadLinerNote(trackId: string | null): Promise<void> {
     if (currentTrackId === trackId && liner) {
       bodyEl.textContent = liner;
       wrap.hidden = false;
+      announceAiInsights(trackId);
     }
   } catch {
     /* fail-soft — no liner shown */
+  }
+}
+
+// ── AI "how this song lives its wisdom" ──────────────────────────────────────
+// One grounded line per track from /api/wisdom (Workers AI, KV-cached), tying
+// the track's Greene-law / scripture wisdom to a CONCRETE action/image in the
+// song — never restating the law. Memoized client-side, fail-soft: the panel
+// simply shows no "how" line if generation errors or the track has no wisdom.
+// Rendered directly under the wisdom quote in the now-playing panel.
+const wisdomHowCache = new Map<string, string>();
+async function loadWisdomHow(trackId: string | null): Promise<void> {
+  const wrap = $('#npPanelWisdomHow') as HTMLElement | null;
+  const bodyEl = $('#npPanelWisdomHowBody') as HTMLElement | null;
+  if (!wrap || !bodyEl) return;
+  if (!trackId) {
+    wrap.hidden = true;
+    return;
+  }
+  const memo = wisdomHowCache.get(trackId);
+  if (memo !== undefined) {
+    bodyEl.textContent = memo;
+    wrap.hidden = !memo;
+    return;
+  }
+  wrap.hidden = true; // hide until the real line arrives (generation ~1-3s cold)
+  try {
+    const r = await fetch(`/api/wisdom?track=${encodeURIComponent(trackId)}`);
+    const d = (await r.json()) as { how?: string | null };
+    const how = (d.how || '').trim();
+    wisdomHowCache.set(trackId, how);
+    // Only render if this track is still the one on screen.
+    if (currentTrackId === trackId && how) {
+      bodyEl.textContent = how;
+      wrap.hidden = false;
+      announceAiInsights(trackId);
+    }
+  } catch {
+    /* fail-soft — no "how" line shown */
+  }
+}
+
+// Surface the grounded /api/wisdom reflection ("how the song lives its wisdom")
+// on the Today's Word content page (#wordReflection). Reuses the SAME KV-cached
+// artifact + client memo as the now-playing panel — zero extra model cost. Writes
+// via textContent/createElement (Trusted-Types safe). Fail-soft: the loading line
+// is removed on error or empty so no orphan placeholder lingers.
+async function enhanceWordPage(): Promise<void> {
+  const wrap = document.getElementById('wordReflection');
+  if (!wrap) return;
+  const trackId = wrap.getAttribute('data-wisdom-track');
+  if (!trackId) {
+    wrap.remove();
+    return;
+  }
+  const fill = (how: string): void => {
+    if (!how) {
+      wrap.remove();
+      return;
+    }
+    wrap.replaceChildren();
+    const label = document.createElement('span');
+    label.className = 'word__reflection-eyebrow';
+    label.textContent = 'how the song lives it';
+    const body = document.createElement('p');
+    body.className = 'word__reflection-body';
+    body.textContent = how;
+    wrap.appendChild(label);
+    wrap.appendChild(body);
+  };
+  const memo = wisdomHowCache.get(trackId);
+  if (memo !== undefined) {
+    fill(memo);
+    return;
+  }
+  try {
+    const r = await fetch(`/api/wisdom?track=${encodeURIComponent(trackId)}`);
+    const d = (await r.json()) as { how?: string | null };
+    const how = (d.how || '').trim();
+    wisdomHowCache.set(trackId, how);
+    fill(how);
+  } catch {
+    wrap.remove();
+  }
+}
+
+// Offline library manager (#49): fill the /downloads page from the Cache API.
+// Lists each saved track (cover + title + album + size) with a remove button, a
+// total-storage summary, and a two-tap clear-all. Trusted-Types safe (createElement
+// + textContent, never innerHTML). Re-renders after any remove/clear. Fail-soft.
+function fmtMB(n: number): string {
+  if (n <= 0) return '0 MB';
+  const mb = n / (1024 * 1024);
+  return mb >= 100 ? `${Math.round(mb)} MB` : `${mb.toFixed(1)} MB`;
+}
+async function enhanceDownloadsPage(): Promise<void> {
+  const root = document.getElementById('downloadsRoot');
+  if (!root) return;
+  const pathOf = (u: string): string => {
+    try {
+      return new URL(u).pathname;
+    } catch {
+      return u;
+    }
+  };
+  const render = async (): Promise<void> => {
+    const items = await listOfflineDownloads();
+    root.replaceChildren();
+    if (!items.length) {
+      const p = document.createElement('p');
+      p.className = 'downloads__empty';
+      p.textContent =
+        'No downloads yet. Open any track’s ⋮ menu and tap “Download for offline” to save it here for offline listening.';
+      root.appendChild(p);
+      return;
+    }
+    const byFile = new Map(Array.from(TRACK_BY_ID.values(), t => [t.file, t] as const));
+    const rows = items
+      .map(it => ({ url: it.url, bytes: it.bytes, t: byFile.get(pathOf(it.url)) }))
+      .sort((a, b) => (a.t?.title ?? a.url).localeCompare(b.t?.title ?? b.url));
+    const total = items.reduce((n, it) => n + it.bytes, 0);
+
+    const summary = document.createElement('div');
+    summary.className = 'downloads__summary';
+    const stat = document.createElement('span');
+    stat.className = 'downloads__stat';
+    stat.textContent = `${items.length} track${items.length === 1 ? '' : 's'} · ${fmtMB(total)} on this device`;
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'downloads__clear';
+    clearBtn.textContent = 'Clear all';
+    let clearArmed = false;
+    let clearTimer: ReturnType<typeof setTimeout> | undefined;
+    clearBtn.addEventListener('click', () => {
+      void (async () => {
+        if (!clearArmed) {
+          clearArmed = true;
+          clearBtn.textContent = `Tap again to clear ${items.length}`;
+          clearBtn.classList.add('is-armed');
+          clearTimer = setTimeout(() => {
+            clearArmed = false;
+            clearBtn.textContent = 'Clear all';
+            clearBtn.classList.remove('is-armed');
+          }, 3000);
+          return;
+        }
+        if (clearTimer) clearTimeout(clearTimer);
+        clearBtn.disabled = true;
+        await clearAllOffline();
+        showToast('Offline downloads cleared');
+        void render();
+        void refreshDownloadedBadges();
+      })();
+    });
+    summary.appendChild(stat);
+    summary.appendChild(clearBtn);
+    root.appendChild(summary);
+
+    const list = document.createElement('ul');
+    list.className = 'downloads__list';
+    for (const row of rows) {
+      const li = document.createElement('li');
+      li.className = 'downloads__item';
+      // Cover + meta form a PLAY button — tap a downloaded track to play it (works
+      // offline, served from cache by the SW). The remove ✕ is a separate button.
+      const playBtn = document.createElement('button');
+      playBtn.type = 'button';
+      playBtn.className = 'downloads__play';
+      if (row.t) {
+        playBtn.setAttribute('aria-label', `Play ${row.t.title}`);
+        const img = document.createElement('img');
+        img.className = 'downloads__cover';
+        img.src = row.t.cover;
+        img.alt = '';
+        img.width = 44;
+        img.height = 44;
+        img.loading = 'lazy';
+        playBtn.appendChild(img);
+      } else {
+        playBtn.disabled = true;
+      }
+      const meta = document.createElement('div');
+      meta.className = 'downloads__meta';
+      const title = document.createElement('strong');
+      title.textContent = row.t?.title ?? pathOf(row.url);
+      const sub = document.createElement('span');
+      sub.className = 'downloads__sub';
+      const albumName = row.t ? (ALBUMS.find(a => a.id === row.t!.album)?.name ?? '') : '';
+      sub.textContent = [albumName, fmtMB(row.bytes)].filter(Boolean).join(' · ');
+      meta.appendChild(title);
+      meta.appendChild(sub);
+      playBtn.appendChild(meta);
+      if (row.t) {
+        const tr = row.t;
+        playBtn.addEventListener('click', () => play(tr));
+      }
+      li.appendChild(playBtn);
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'downloads__remove';
+      rm.setAttribute('aria-label', `Remove ${row.t?.title ?? 'download'} from offline`);
+      rm.textContent = '✕';
+      rm.addEventListener('click', () => {
+        void (async () => {
+          rm.disabled = true;
+          await removeDownload(row.url);
+          showToast(`Removed “${row.t?.title ?? 'track'}” from offline`);
+          void render();
+          void refreshDownloadedBadges();
+        })();
+      });
+      li.appendChild(rm);
+      list.appendChild(li);
+    }
+    root.appendChild(list);
+  };
+  await render();
+}
+
+// Listen Everywhere (#49): wire each album card's "Download" button to save the
+// whole album for offline (sequential, progress in the button label). Buttons are
+// re-created on every page open, so per-button listeners never duplicate. Fail-soft.
+async function enhanceLinksPage(): Promise<void> {
+  const btns = document.querySelectorAll<HTMLButtonElement>('[data-download-album]');
+  btns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      void (async () => {
+        const albumId = btn.dataset.downloadAlbum;
+        const album = albumId ? ALBUMS.find(a => a.id === albumId) : null;
+        if (!album) return;
+        const files = album.trackIds.map(id => TRACK_BY_ID.get(id)?.file).filter((f): f is string => !!f);
+        if (!files.length) return;
+        const original = btn.textContent;
+        btn.disabled = true;
+        const { ok, fail } = await downloadMany(files, (done, totalN) => {
+          btn.textContent = `⬇ ${done}/${totalN}…`;
+        });
+        void refreshDownloadedBadges();
+        if (fail) {
+          btn.textContent = `⬇ ${ok}/${files.length} saved`;
+          showToast(`Saved ${ok}/${files.length} from “${album.name}” — ${fail} failed, tap to retry`);
+          setTimeout(() => {
+            btn.disabled = false;
+            btn.textContent = original ?? '⬇ Download';
+          }, 2500);
+        } else {
+          btn.textContent = '✓ Downloaded';
+          btn.classList.add('is-downloaded');
+          showToast(`“${album.name}” saved for offline — ${ok} tracks`);
+        }
+      })();
+    });
+  });
+}
+
+// Downloaded-for-offline badges on the main track rows (#49). A small cyan ⬇ on any
+// row whose track is saved offline, so the offline library is visible WHILE browsing,
+// not only on /downloads. `downloadedFiles` holds the saved track file paths;
+// applyDownloadedBadges() toggles `.is-downloaded` on the current DOM rows (sync,
+// fast); refreshDownloadedBadges() re-reads the cache then applies. Called from
+// renderAlbums (every grid render) + boot + after any download add/remove/clear.
+const downloadedFiles = new Set<string>();
+function applyDownloadedBadges(): void {
+  const mark = (el: HTMLElement, id: string | undefined): void => {
+    const file = id ? TRACK_BY_ID.get(id)?.file : undefined;
+    el.classList.toggle('is-downloaded', !!file && downloadedFiles.has(file));
+  };
+  document.querySelectorAll<HTMLElement>('.trackrow[data-track]').forEach(r => mark(r, r.dataset.track));
+  document.querySelectorAll<HTMLElement>('.ai-pick[data-ai-pick]').forEach(el => mark(el, el.dataset.aiPick));
+}
+async function refreshDownloadedBadges(): Promise<void> {
+  try {
+    const items = await listOfflineDownloads();
+    downloadedFiles.clear();
+    for (const it of items) {
+      let p = it.url;
+      try {
+        p = new URL(it.url).pathname;
+      } catch {
+        /* keep raw */
+      }
+      downloadedFiles.add(p);
+    }
+  } catch {
+    /* ignore — badges just stay as-is */
+  }
+  applyDownloadedBadges();
+}
+
+// ── AI lyric deep-dive — "what it's really saying" ───────────────────────────
+// 3 grounded interpretive beats per track from /api/meaning (Workers AI,
+// KV-cached server-side), memoized client-side, fail-soft. Rendered below the
+// liner note in the now-playing panel.
+const meaningCache = new Map<string, string[]>();
+// Shared fetch+memo for the interpretive beats — reused by the np-panel AND the
+// fullscreen-lyrics deep-dive, so the grounded /api/meaning artifact is fetched
+// once and surfaced wherever it adds value. Fail-soft to [].
+async function fetchMeaningPoints(trackId: string): Promise<string[]> {
+  const memo = meaningCache.get(trackId);
+  if (memo !== undefined) return memo;
+  try {
+    const r = await fetch(`/api/meaning?track=${encodeURIComponent(trackId)}`);
+    const d = (await r.json()) as { points?: string[] | null };
+    const points = Array.isArray(d.points) ? d.points.filter(p => typeof p === 'string' && p.trim()) : [];
+    meaningCache.set(trackId, points);
+    return points;
+  } catch {
+    return [];
+  }
+}
+function renderMeaningList(listEl: HTMLElement, points: string[]): void {
+  listEl.replaceChildren(
+    ...points.map(p => {
+      const li = document.createElement('li');
+      li.textContent = p;
+      return li;
+    })
+  );
+}
+async function loadMeaning(trackId: string | null): Promise<void> {
+  const wrap = $('#npPanelMeaning') as HTMLElement | null;
+  const listEl = $('#npPanelMeaningBody') as HTMLElement | null;
+  if (!wrap || !listEl) return;
+  if (!trackId) {
+    wrap.hidden = true;
+    return;
+  }
+  const memo = meaningCache.get(trackId);
+  if (memo !== undefined) {
+    if (memo.length) renderMeaningList(listEl, memo);
+    wrap.hidden = memo.length === 0;
+    return;
+  }
+  wrap.hidden = true; // hide until real beats arrive (generation takes ~1-3s cold)
+  const points = await fetchMeaningPoints(trackId);
+  if (currentTrackId === trackId && points.length) {
+    renderMeaningList(listEl, points);
+    wrap.hidden = false;
+    announceAiInsights(trackId);
+  }
+}
+// Surface the same grounded "what it's really saying" beats in the fullscreen
+// lyrics view (collapsed by default so it never distracts the karaoke read).
+async function loadFsMeaning(trackId: string | null): Promise<void> {
+  const wrap = $('#lyricsFsMeaning') as HTMLDetailsElement | null;
+  const listEl = $('#lyricsFsMeaningBody') as HTMLElement | null;
+  if (!wrap || !listEl) return;
+  wrap.hidden = true;
+  wrap.open = false;
+  if (!trackId) return;
+  const points = await fetchMeaningPoints(trackId);
+  if (!lyricsFsOpen || currentTrackId !== trackId || !points.length) return;
+  renderMeaningList(listEl, points);
+  wrap.hidden = false;
+}
+
+// ── AI segue — "up next + why it flows" ──────────────────────────────────────
+// The next track in the REAL play order (catalogOrderedTracks, matching
+// nextTrack()) + a grounded one-line transition from /api/segue (Workers AI,
+// KV-cached, fail-soft). The up-next title shows instantly; the AI "why"
+// augments. Hidden while shuffle is on (the flow narrative doesn't hold).
+const segueCache = new Map<string, string>();
+let segueNext: Track | null = null;
+async function loadSegue(trackId: string | null): Promise<void> {
+  const wrap = $('#npPanelSegue') as HTMLElement | null;
+  const titleEl = $('#npPanelSegueTitle');
+  const whyEl = $('#npPanelSegueWhy');
+  if (!wrap || !titleEl || !whyEl) return;
+  const eyebrow = $('#npPanelSegueEyebrow');
+  segueNext = null;
+  if (!trackId || shuffleOn) {
+    wrap.hidden = true;
+    return;
+  }
+  // With AI Radio on, the UP NEXT preview MUST show the track AI Radio will actually flow
+  // to (the top similar pick) — not the catalog-next — via the SAME picker smartNext uses.
+  let next: Track | undefined;
+  if (aiRadioOn) {
+    next = (await pickSimilarNext(trackId)) ?? undefined;
+    // the track may have changed while the picker awaited — bail if so
+    if (currentTrackId !== trackId) return;
+  }
+  if (!next) {
+    const order = playbackOrder(trackId);
+    const idx = order.findIndex(t => t.id === trackId);
+    next = idx >= 0 ? order[(idx + 1) % order.length] : undefined;
+  }
+  if (!next || next.id === trackId) {
+    wrap.hidden = true;
+    return;
+  }
+  if (eyebrow) {
+    eyebrow.textContent = 'Up next ';
+    const em = document.createElement('em');
+    em.textContent = aiRadioOn ? '· AI Radio' : '· AI';
+    eyebrow.appendChild(em);
+  }
+  segueNext = next;
+  titleEl.textContent = next.title;
+  whyEl.textContent = '';
+  wrap.hidden = false;
+  const key = `${trackId}>${next.id}`;
+  const memo = segueCache.get(key);
+  if (memo !== undefined) {
+    whyEl.textContent = memo;
+    return;
+  }
+  try {
+    const r = await fetch(`/api/segue?from=${encodeURIComponent(trackId)}&to=${encodeURIComponent(next.id)}`);
+    const d = (await r.json()) as { why?: string | null };
+    const why = (d.why || '').trim();
+    segueCache.set(key, why);
+    // Only render if this track is still the one on screen.
+    if (currentTrackId === trackId && why) whyEl.textContent = why;
+  } catch {
+    /* fail-soft — the up-next title still shows */
+  }
+}
+
+// ── AI "more like this" — grounded similar tracks ────────────────────────────
+// The 3 most-similar tracks for the current song from /api/similar (Workers AI,
+// KV-cached, fail-soft), rendered as tappable chips in the now-playing panel.
+const similarCache = new Map<string, Array<{ id: string; why: string }>>();
+async function loadSimilar(trackId: string | null): Promise<void> {
+  const wrap = $('#npPanelSimilar') as HTMLElement | null;
+  const chips = $('#npPanelSimilarChips') as HTMLElement | null;
+  if (!wrap || !chips) return;
+  if (!trackId) {
+    wrap.hidden = true;
+    return;
+  }
+  const render = (items: Array<{ id: string; why: string }>): void => {
+    chips.replaceChildren(
+      ...items
+        .map(it => {
+          const t = TRACKS.find(x => x.id === it.id);
+          if (!t) return null;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'np-panel__similar-chip';
+          btn.dataset.trackId = t.id;
+          const titleEl = document.createElement('span');
+          titleEl.className = 'np-panel__similar-title';
+          titleEl.textContent = t.title;
+          btn.appendChild(titleEl);
+          // Surface the grounded "why" inline (not just a tooltip) — it's the
+          // real reason this track is recommended, and it's specific + distinct.
+          const why = (it.why || '').trim();
+          if (why) {
+            const whyEl = document.createElement('span');
+            whyEl.className = 'np-panel__similar-why';
+            whyEl.textContent = why;
+            btn.appendChild(whyEl);
+          }
+          btn.setAttribute('aria-label', why ? `Play ${t.title} — ${why}` : `Play ${t.title}`);
+          return btn;
+        })
+        .filter((b): b is HTMLButtonElement => b !== null)
+    );
+  };
+  const memo = similarCache.get(trackId);
+  if (memo !== undefined) {
+    if (memo.length) render(memo);
+    wrap.hidden = memo.length === 0;
+    return;
+  }
+  wrap.hidden = true;
+  try {
+    const r = await fetch(`/api/similar?track=${encodeURIComponent(trackId)}`);
+    const d = (await r.json()) as { similar?: Array<{ id: string; why: string }> };
+    const items = Array.isArray(d.similar) ? d.similar.filter(x => x && typeof x.id === 'string') : [];
+    similarCache.set(trackId, items);
+    // Only render if this track is still the one on screen.
+    if (currentTrackId === trackId && items.length) {
+      render(items);
+      wrap.hidden = false;
+    }
+  } catch {
+    /* fail-soft — no similar shown */
   }
 }
 
@@ -7959,7 +9611,11 @@ function refreshNpPanel() {
   if (label) label.textContent = album?.name ?? 'bZ';
   if (title) title.textContent = track?.title ?? 'Press play';
   if (wisdom) wisdom.textContent = track?.wisdom ?? 'Play a track to see its wisdom.';
+  void loadWisdomHow(track?.id ?? null);
   void loadLinerNote(track?.id ?? null);
+  void loadMeaning(track?.id ?? null);
+  void loadSegue(track?.id ?? null);
+  void loadSimilar(track?.id ?? null);
 
   // Stat chips — BPM/KEY/PLAYS, hidden when data unavailable
   const bpmChip = $('#npPanelStatBpm') as HTMLElement | null;
@@ -7986,18 +9642,23 @@ function refreshNpPanel() {
     } else playsChip.hidden = true;
   }
 
-  // Tags from getTrackTags — flatten the structured shape into a single
-  // ordered chip list (moods → themes → places → genres). Energy + tempo
-  // are surface-level descriptors that read well in the chip strip too.
+  // Tags — ranked by DISTINCTIVENESS (topTagsFor, same as the hero chips) so the
+  // strip characterizes the track instead of leading with near-universal moods;
+  // SELECTIVE ones are tappable to explore co-tagged tracks (same `tagExplorable`
+  // + `exploreTag` as the hero). Energy/tempo fill only if <7 distinctive tags.
   const tagsEl = $('#npPanelTags');
   if (tagsEl) {
     const tt = track ? getTrackTags(track.id) : undefined;
-    if (tt) {
-      const flat = [tt.energy, tt.tempo, ...tt.moods, ...tt.themes, ...tt.genres, ...tt.places].filter(
-        Boolean
-      ) as string[];
-      const unique = Array.from(new Set(flat)).slice(0, 7);
-      tagsEl.innerHTML = unique.map(tag => `<span class="np-panel__tag">${escapeHtml(tag)}</span>`).join('');
+    const chips = tt ? topTagsFor(tt, 7) : [];
+    if (chips.length) {
+      const TAG_KINDS = new Set(['mood', 'genre', 'theme', 'place']);
+      tagsEl.innerHTML = chips
+        .map(c =>
+          TAG_KINDS.has(c.kind) && tagExplorable(c.label)
+            ? `<button type="button" class="np-panel__tag np-panel__tag--explore" data-explore-tag="${escapeHtml(c.label)}" title="Explore ${escapeHtml(c.kind)}: ${escapeHtml(c.label)}" aria-label="Explore tracks tagged ${escapeHtml(c.label)}">${escapeHtml(c.label)}</button>`
+            : `<span class="np-panel__tag">${escapeHtml(c.label)}</span>`
+        )
+        .join('');
     } else {
       tagsEl.innerHTML = '';
     }
@@ -8040,43 +9701,80 @@ function refreshNpPanel() {
   if (rateInput) rateInput.value = String(currentRate);
   if (rateVal) rateVal.textContent = `${currentRate.toFixed(2)}×`;
 
-  // Related tracks — top 3 by shared-tag count (simple Jaccard-like score)
+  // Related tracks — grounded "more like this" via the 70B /api/similar engine
+  // (same engine behind the Queue AI tab + AI Radio), with an instant local
+  // tag-Jaccard paint underneath so it never blocks on the network.
   const relatedEl = $('#npPanelRelated') as HTMLElement | null;
   const relatedGrid = $('#npPanelRelatedGrid');
   if (relatedEl && relatedGrid && track) {
-    const myTags = getTrackTags(track.id);
-    if (myTags) {
-      const mySet = new Set([...myTags.moods, ...myTags.themes, ...myTags.genres, ...myTags.places]);
-      const scored = TRACKS.filter(t => t.id !== track.id)
-        .map(t => {
-          const tags = getTrackTags(t.id);
-          if (!tags) return { t, score: 0 };
-          const theirs = [...tags.moods, ...tags.themes, ...tags.genres, ...tags.places];
-          let score = theirs.filter(x => mySet.has(x)).length;
-          // Same-album bonus so the cluster reads as a curated mini-playlist
-          if (t.album === track.album) score += 1;
-          return { t, score };
-        })
-        .filter(x => x.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 3);
-      if (scored.length) {
-        relatedEl.hidden = false;
-        relatedGrid.innerHTML = scored
-          .map(({ t }) => {
-            const a = ALBUM_BY_ID.get(t.album);
-            return `<button class="np-panel__related-item" data-related-track="${t.id}" type="button" title="Play ${escapeHtml(t.title)}">
+    const relTrack = track; // captured for the async race-guard below
+    const renderRelatedItem = (t: Track, why?: string) => {
+      const a = ALBUM_BY_ID.get(t.album);
+      // A grounded "why" is the SEMANTIC reason this track is "more like this" —
+      // surface it in place of the bare album label (mirrors the Queue AI tab).
+      const sub = why
+        ? `<span class="np-panel__related-why" title="${escapeHtml(why)}">${escapeHtml(why)}</span>`
+        : `<span class="np-panel__related-album">${escapeHtml(a?.name ?? 'bZ')}</span>`;
+      return `<button class="np-panel__related-item" data-related-track="${t.id}" type="button" title="Play ${escapeHtml(t.title)}">
             <img class="np-panel__related-cover" src="${a?.cover ?? '/art/cover-panda-desiiignare.jpg'}" alt="" width="56" height="56" loading="lazy" />
             <div class="np-panel__related-meta">
               <span class="np-panel__related-title">${escapeHtml(t.title)}</span>
-              <span class="np-panel__related-album">${escapeHtml(a?.name ?? 'bZ')}</span>
+              ${sub}
             </div>
           </button>`;
-          })
-          .join('');
-      } else {
-        relatedEl.hidden = true;
-      }
+    };
+    // Instant local paint — top 3 by shared-tag Jaccard (+ same-album bonus).
+    const myTags = getTrackTags(relTrack.id);
+    const mySet = myTags
+      ? new Set([...myTags.moods, ...myTags.themes, ...myTags.genres, ...myTags.places])
+      : new Set<string>();
+    const jaccard = TRACKS.filter(t => t.id !== relTrack.id)
+      .map(t => {
+        const tags = getTrackTags(t.id);
+        const theirs = tags ? [...tags.moods, ...tags.themes, ...tags.genres, ...tags.places] : [];
+        let score = theirs.filter(x => mySet.has(x)).length;
+        if (t.album === relTrack.album) score += 1; // same-album = curated mini-playlist
+        return { t, score };
+      })
+      .filter(x => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(x => x.t);
+    if (jaccard.length) {
+      relatedEl.hidden = false;
+      relatedGrid.innerHTML = jaccard.map(t => renderRelatedItem(t)).join('');
+    } else {
+      relatedEl.hidden = true;
+    }
+    // Async upgrade to the grounded /api/similar picks (SHARED cache with the
+    // Queue AI tab → zero duplicate fetches), each with its "why". Fail-soft:
+    // any miss/empty/error keeps the instant Jaccard paint above.
+    const applySimilar = (picks: Array<{ id: string; why: string }>) => {
+      const items = picks
+        .map(p => ({ t: TRACK_BY_ID.get(p.id), why: p.why }))
+        .filter((x): x is { t: Track; why: string } => !!x.t)
+        .slice(0, 3);
+      // Only upgrade if the panel is still open on the SAME track (no skip race).
+      if (!items.length || !npPanelOpen || currentTrackId !== relTrack.id) return;
+      relatedEl.hidden = false;
+      relatedGrid.innerHTML = items.map(x => renderRelatedItem(x.t, x.why)).join('');
+    };
+    const cachedSim = queueSimilarCache.get(relTrack.id);
+    if (cachedSim) {
+      applySimilar(cachedSim);
+    } else {
+      fetch(`/api/similar?track=${encodeURIComponent(relTrack.id)}`)
+        .then(r => (r.ok ? r.json() : null))
+        .then((d: unknown) => {
+          const arr = (d as { similar?: Array<{ id?: string; why?: string }> } | null)?.similar;
+          const sim = Array.isArray(arr)
+            ? arr.filter((s): s is { id: string; why: string } => !!s?.id && !!s?.why)
+            : [];
+          if (!sim.length) return;
+          queueSimilarCache.set(relTrack.id, sim);
+          applySimilar(sim);
+        })
+        .catch(() => {});
     }
   }
 
@@ -8084,9 +9782,10 @@ function refreshNpPanel() {
   const dlEl = $('#npPanelDownloads') as HTMLElement | null;
   if (dlEl) dlEl.hidden = !activeLyrics || !activeLyrics.lines.length;
 
-  // Cinematic film button — only for tracks that carry a `video`
+  // Cinematic film button — only for tracks that carry a `video` (and only
+  // while the MUSIC_VIDEO_ENABLED feature flag is on).
   const watchBtn = $('#npPanelWatch') as HTMLButtonElement | null;
-  if (watchBtn) watchBtn.hidden = !track?.video;
+  if (watchBtn) watchBtn.hidden = !trackHasVideo(track);
 
   npRefreshProgress();
   npRefreshLyrics();
@@ -8104,7 +9803,7 @@ function buildLyricsLrc(track: Track, album: { name: string } | undefined): stri
     `[ar:bZ]`,
     `[al:${album?.name ?? 'bZ'}]`,
     `[length:${npFormatTime(engine.audio.duration || 0)}]`,
-    `[by:bzmusic.win]`
+    `[by:bz.rocks]`
   ].join('\n');
   const body = activeLyrics.lines
     .map(l => {
@@ -8168,12 +9867,55 @@ function closeNpPanel() {
 // Fullscreen music-video overlay. The video carries the song as its own audio,
 // so the site engine pauses while it plays and playback position is handed back
 // and forth for a seamless in/out.
+//
+// MUSIC_VIDEO_ENABLED — kill-switch for the whole cinematic-video surface (the
+// Watch button + the fullscreen film player). Flip to false to hide the feature
+// entirely (e.g. while the media rail is down); true ships it. Trivial by design
+// — this is a vanilla site, no D1/admin flag plane.
+const MUSIC_VIDEO_ENABLED = true;
+
+/** A track is film-playable only when the feature is on AND it carries a video. */
+function trackHasVideo(track: Track | null | undefined): boolean {
+  return MUSIC_VIDEO_ENABLED && !!track?.video;
+}
+
+/**
+ * Lyrics captions: point a <track kind="subtitles"> at the sidecar `.vtt`
+ * next to the film (`/media/<id>.mp4` → `/media/<id>.vtt`). We HEAD-probe the
+ * file first so a missing `.vtt` (most films, today) adds no broken cue track —
+ * absence is silent. Any prior film's track is always removed first.
+ */
+function attachVideoCaptions(player: HTMLVideoElement, track: Track): void {
+  player.querySelectorAll('track').forEach(t => t.remove());
+  const vtt = track.video?.replace(/\.mp4($|\?)/i, '.vtt$1');
+  if (!vtt) return;
+  void fetch(vtt, { method: 'HEAD' })
+    .then(res => {
+      // Only wire the cue track if the file is actually there AND this film is
+      // still the one on screen (guard against a fast open→switch).
+      if (!res.ok || player.src === '' || !player.src.includes('.mp4')) return;
+      const el = document.createElement('track');
+      el.kind = 'subtitles';
+      el.srclang = 'en';
+      el.label = 'Lyrics';
+      el.src = vtt;
+      el.default = true;
+      player.appendChild(el);
+    })
+    .catch(() => {
+      /* no captions — silent */
+    });
+}
+
 let videoCinemaOpen = false;
 let videoCinemaResume = false;
 let videoCinemaReturnFocus: HTMLElement | null = null;
 
 function openVideoCinema(track: Track) {
-  if (!track.video) return;
+  // trackHasVideo gates the flag; the explicit `track.video` check also NARROWS
+  // the optional field to `string` for the assignment below (TS can't infer
+  // narrowing through the helper call).
+  if (!trackHasVideo(track) || !track.video) return;
   const overlay = $('#videoCinema') as HTMLElement | null;
   const player = $('#videoCinemaPlayer') as HTMLVideoElement | null;
   const caption = $('#videoCinemaCaption');
@@ -8189,6 +9931,12 @@ function openVideoCinema(track: Track) {
   }
 
   if (caption) caption.textContent = `${track.title} — ${track.wisdom ?? track.vibe ?? ''}`.trim();
+  // Poster: show the cover art until the first frame paints.
+  if (track.cover) player.poster = track.cover;
+  // Lyrics captions: swap in a <track> pointing at the sidecar .vtt for this
+  // film. Loaded lazily; a 404 is swallowed so absence is silent (most films
+  // have no .vtt yet). Always clear any prior film's track first.
+  attachVideoCaptions(player, track);
   player.src = track.video;
   player.currentTime = 0;
   player.addEventListener(
@@ -8207,6 +9955,9 @@ function openVideoCinema(track: Track) {
   requestAnimationFrame(() => overlay.classList.add('is-open'));
   document.documentElement.classList.add('cinema-open');
   videoCinemaOpen = true;
+  // The fullscreen film (z-index 9000) fully covers the canvas — pause the
+  // visualizer so it isn't rendering an invisible frame behind the video.
+  visualizer?.setOccluded(true);
   void player.play().catch(() => {
     /* autoplay may defer to the visible controls */
   });
@@ -8225,6 +9976,8 @@ function closeVideoCinema() {
       /* ignore */
     }
     player.removeAttribute('src');
+    player.removeAttribute('poster');
+    player.querySelectorAll('track').forEach(t => t.remove());
     try {
       player.load();
     } catch {
@@ -8234,6 +9987,7 @@ function closeVideoCinema() {
   overlay?.classList.remove('is-open');
   document.documentElement.classList.remove('cinema-open');
   videoCinemaOpen = false;
+  visualizer?.setOccluded(false);
   // Hand the position back to the audio engine so the song continues seamlessly.
   try {
     if (pos > 0 && pos < (engine.audio.duration || Infinity)) engine.audio.currentTime = pos;
@@ -8326,6 +10080,23 @@ function bootstrapInitialRoute() {
   attemptDeeplinkPlay(t);
 }
 
+/**
+ * SEO heading de-dupe. The worker server-renders a crawlable `<h1>` inside the
+ * "About this page" SEO disclosure so no-JS crawlers get a track/album-named h1.
+ * Once the client shell mounts its own hero `<h1>`, that SEO heading must become
+ * an `<h2>` — otherwise the rendered page (and JS-rendering crawlers) carry two
+ * `<h1>`s, an a11y + SEO heading-outline defect. Replace it with an `<h2>`,
+ * preserving text + classes (createElement + textContent → Trusted-Types safe).
+ */
+function demoteSeoProseHeading(): void {
+  const h1 = document.querySelector('.route-seo-body h1');
+  if (!h1) return;
+  const h2 = document.createElement('h2');
+  if (h1.className) h2.className = h1.className;
+  h2.textContent = h1.textContent;
+  h1.replaceWith(h2);
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   const root = document.getElementById('app')!;
   loadPersisted();
@@ -8334,13 +10105,19 @@ window.addEventListener('DOMContentLoaded', () => {
   // ranking + play counts are now identical on every browser instead of each
   // browser showing its own cached history. /api/stats then fills exact counts.
   setupShell(root);
+  // The hero <h1> now exists in the shell — demote the server-rendered SEO
+  // prose <h1> to <h2> so the rendered page carries exactly one <h1>.
+  demoteSeoProseHeading();
   renderAlbums($('#albums')!);
+  if ((window as unknown as { __IS_404?: boolean }).__IS_404) showNotFoundBanner();
   renderNowPlaying(null);
   bindUi();
   bindIntegrations();
   refreshLoopBtn();
   refreshShuffleBtn();
+  refreshAiRadioBtn();
   bindInstallPrompt();
+  bindNetworkState();
   // Only load the Spotify OAuth callback handler when the URL actually
   // matches the callback route — saves ~14KB on every other route.
   if (location.pathname.startsWith('/spotify/callback')) {
@@ -8368,6 +10145,33 @@ window.addEventListener('DOMContentLoaded', () => {
       if (n > 0 && n < 1) return (engine.audio.duration || 0) * n;
       return n;
     };
+    if (lc === 'play-track') {
+      // Play a specific catalog track in the persistent player — fired when the
+      // user taps a track/audio card in the DJ chat, so the DJ's pick starts
+      // playing in-place while they keep chatting (grounded: id must be real).
+      const tr = args[0] ? TRACK_BY_ID.get(args[0]) : undefined;
+      if (tr) {
+        void play(tr);
+        return true;
+      }
+      return false;
+    }
+    if (lc === 'play-set') {
+      // Play a DJ-chat generated playlist as an ordered set — loads the real
+      // tracks into customQueue (next/prev walk them in order) + plays the first,
+      // mirroring the vibe-search "Play as a set". Grounded: every id resolved
+      // against the catalog; unknown ids are dropped.
+      const tracks = args.map(id => TRACK_BY_ID.get(id)).filter((t): t is Track => Boolean(t));
+      if (!tracks.length) return false;
+      customQueue = tracks;
+      if (shuffleOn) {
+        shuffleOn = false;
+        persist(LS_KEYS.shuffle, '0');
+        refreshShuffleBtn();
+      }
+      void play(tracks[0]);
+      return true;
+    }
     if (lc === 'play') {
       void engine.audio.play();
       return true;
@@ -8572,7 +10376,14 @@ window.addEventListener('DOMContentLoaded', () => {
     if (aiChatMounted) return;
     aiChatMounted = true;
     const { mountAIChat } = await import('./ai-chat');
-    mountAIChat({ engine, onCommand: aiChatOnCommand });
+    mountAIChat({
+      engine,
+      onCommand: aiChatOnCommand,
+      // The SPA's in-focus track (set on navigation, before playback) so the
+      // DJ's context-aware chip personalizes for shared-link visitors who open
+      // the chat before pressing play.
+      getLoadedTrack: () => (currentTrackId ? (TRACK_BY_ID.get(currentTrackId) ?? null) : null)
+    });
   };
   // Pre-warm on first user interaction so the bundle is ready by the time
   // the user actually hits Cmd+I / Cmd+K / clicks the FAB area.

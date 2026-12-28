@@ -1,11 +1,13 @@
-import * as Sentry from '@sentry/cloudflare';
-import { SEO_INDEX, type RouteSeo } from '../src/track-meta';
+import { SEO_INDEX, firstSungLines, type RouteSeo } from '../src/track-meta';
 import { TRACK_BY_ID, ALBUM_BY_ID, ALBUMS } from '../src/data';
+import { STATIC_LYRICS } from '../src/lyrics-static';
 import { buildRssFeed } from '../src/feed';
 import { buildLlmsTxt } from '../src/llms';
+import { handleMcp } from './mcp';
 import { sendPushBatch, type PushSubscriptionRecord } from './web-push';
 import { escapeXmlText, escapeHtmlAttr } from './escape';
 import { serializeJsonLd } from './json-ld';
+import { orderReceivedEmail, cartRecoveryEmail, adminSaleEmail } from './emails';
 
 interface Env {
   ASSETS: Fetcher;
@@ -17,7 +19,7 @@ interface Env {
   LISTMONK_URL?: string; // e.g. https://listmonk.megabyte.space
   LISTMONK_API_USER?: string; // API user name (e.g. "automation")
   LISTMONK_API_TOKEN?: string; // API token (secret)
-  LISTMONK_LIST_NAME?: string; // Display name for the list (default: "music.megabyte.space")
+  LISTMONK_LIST_NAME?: string; // Subscriber-list identity (default: "music.megabyte.space" — do not rename, see wrangler.toml)
   LISTMONK_LIST_ID?: string; // Optional pinned list id; if unset, worker auto-discovers/creates
   // Listmonk transactional template IDs for Foundation flows. See
   // worker/listmonk-templates/README.md for upload + secret-set steps.
@@ -55,11 +57,22 @@ interface Env {
 
 const CF_ACCOUNT_ID = '84fa0d1b16ff8086dd958c468ce7fd59';
 
-// Recognized origins the worker serves from. bzmusic.win is the new
-// primary surface; music.megabyte.space is the legacy alias that stays
-// live for SEO + back-link continuity. Use these constants in CORS +
-// canonical computation + oEmbed host validation.
-const ALLOWED_HOSTS = new Set(['music.megabyte.space', 'bzmusic.win', 'www.bzmusic.win']);
+// bz.rocks is the canonical origin. www.bz.rocks + the legacy hosts
+// (music.megabyte.space, bzmusic.win) are 301'd to it in fetch() — see
+// LEGACY_HOSTS below. ALLOWED_HOSTS stays permissive (it still includes the
+// legacy hosts) so oEmbed + CORS keep resolving historical share URLs that
+// haven't yet followed the redirect.
+const ALLOWED_HOSTS = new Set([
+  'bz.rocks',
+  'www.bz.rocks',
+  'music.megabyte.space',
+  'bzmusic.win',
+  'www.bzmusic.win'
+]);
+
+// Legacy hostnames that must 301 → canonical bz.rocks. The worker still owns
+// these as custom domains (wrangler.toml routes) purely to issue this redirect.
+const LEGACY_HOSTS = new Set(['music.megabyte.space', 'bzmusic.win', 'www.bzmusic.win', 'www.bz.rocks']);
 
 const VALID_TRACK_ID = /^[a-z0-9-]{1,80}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -114,7 +127,7 @@ async function getSpotifyToken(env: Env): Promise<string | null> {
 /**
  * Returns the appropriate `Access-Control-Allow-Origin` header value for
  * the inbound request. Echoes the request's Origin when it's one of the
- * allowed hosts; otherwise falls back to bzmusic.win (new primary).
+ * allowed hosts; otherwise falls back to the canonical bz.rocks origin.
  */
 function corsOrigin(request: Request): string {
   const origin = request.headers.get('origin') || '';
@@ -124,7 +137,7 @@ function corsOrigin(request: Request): string {
   } catch {
     /* invalid origin header */
   }
-  return 'https://bzmusic.win';
+  return 'https://bz.rocks';
 }
 
 function jsonResponse(
@@ -136,7 +149,7 @@ function jsonResponse(
   const headers: Record<string, string> = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
-    'Access-Control-Allow-Origin': request ? corsOrigin(request) : 'https://bzmusic.win',
+    'Access-Control-Allow-Origin': request ? corsOrigin(request) : 'https://bz.rocks',
     ...extra
   };
   return new Response(JSON.stringify(body), { status, headers });
@@ -189,6 +202,67 @@ async function rateLimitedCount(
   return false;
 }
 
+// --- #10 GEO: AI-discovery tracking ----------------------------------------
+// Measures the two signals we actually control + observe (no external LLM API
+// probing): (1) humans ARRIVING from an AI answer (Referer = an AI-assistant
+// host → proof bZ was surfaced/cited); (2) AI CRAWLERS fetching the catalog
+// (UA = a retrieval/training bot → the supply side of AI citation). Counted in
+// KV, aggregated-only (no PII), surfaced on /stats + /api/geo. This is the
+// grounded, CF-native core of GEO measurement; probing ChatGPT/Perplexity for
+// our citation share is a separate (API-dependent) build, intentionally out.
+const AI_REFERRERS: Record<string, string> = {
+  'chatgpt.com': 'chatgpt',
+  'chat.openai.com': 'chatgpt',
+  'perplexity.ai': 'perplexity',
+  'gemini.google.com': 'gemini',
+  'claude.ai': 'claude',
+  'copilot.microsoft.com': 'copilot',
+  'you.com': 'you',
+  'phind.com': 'phind',
+  'grok.com': 'grok'
+};
+const AI_BOTS: Array<[RegExp, string]> = [
+  [/OAI-SearchBot/i, 'oai-searchbot'],
+  [/ChatGPT-User/i, 'chatgpt-user'],
+  [/GPTBot/i, 'gptbot'],
+  [/PerplexityBot/i, 'perplexitybot'],
+  [/Perplexity-User/i, 'perplexity-user'],
+  [/Claude-SearchBot/i, 'claude-searchbot'],
+  [/Claude-User/i, 'claude-user'],
+  [/ClaudeBot/i, 'claudebot'],
+  [/Google-Extended/i, 'google-extended'],
+  [/Applebot-Extended/i, 'applebot-extended'],
+  [/Bytespider/i, 'bytespider'],
+  [/Amazonbot/i, 'amazonbot'],
+  [/meta-externalagent/i, 'meta-ai'],
+  [/cohere-ai/i, 'cohere'],
+  [/DuckAssistBot/i, 'duckassist']
+];
+/** The full set of GEO source slugs, for the /api/geo reader (fixed set → read
+ * in parallel instead of a KV list scan). */
+const GEO_REFERRER_SOURCES = [...new Set(Object.values(AI_REFERRERS))];
+const GEO_BOT_SOURCES = AI_BOTS.map(([, s]) => s);
+
+/** Detect whether a request is an AI referral or an AI-crawler fetch. Returns
+ * null for ordinary traffic (so the KV write below NEVER fires on normal hits).
+ * Bots win over referrer (a bot can carry neither, or a stray referer). */
+function detectGeoSource(request: Request): { kind: 'ref' | 'bot'; source: string } | null {
+  const ua = request.headers.get('user-agent') || '';
+  for (const [re, src] of AI_BOTS) if (re.test(ua)) return { kind: 'bot', source: src };
+  const ref = request.headers.get('referer') || '';
+  if (ref) {
+    try {
+      const host = new URL(ref).hostname.replace(/^www\./, '');
+      for (const h in AI_REFERRERS) {
+        if (host === h || host.endsWith('.' + h)) return { kind: 'ref', source: AI_REFERRERS[h] };
+      }
+    } catch {
+      /* malformed Referer — ignore */
+    }
+  }
+  return null;
+}
+
 async function sha256Hex(s: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
@@ -212,7 +286,7 @@ function listmonkAuthHeaders(env: Env): Record<string, string> {
     Authorization: `token ${env.LISTMONK_API_USER}:${env.LISTMONK_API_TOKEN}`,
     'Content-Type': 'application/json',
     Accept: 'application/json',
-    'User-Agent': 'music.megabyte.space/1.0 (Cloudflare Workers)'
+    'User-Agent': 'bz.rocks/1.0 (Cloudflare Workers)'
   };
 }
 
@@ -481,8 +555,18 @@ const SECURITY_HEADERS: Record<string, string> = {
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'geolocation=(), camera=(), microphone=()',
+  // microphone=(self): the AI DJ chat ships voice features (wake word +
+  // continuous dictation via SpeechRecognition) — a blanket microphone=() would
+  // disable the mic for our own origin and break them. camera/geolocation stay
+  // fully off (no feature uses them).
+  'Permissions-Policy': 'geolocation=(), camera=(), microphone=(self)',
   'X-Frame-Options': 'DENY',
+  // COOP isolates our browsing context from cross-origin openers (XS-Leak /
+  // tabnabbing hardening). -allow-popups so the share/platform popups we OPEN
+  // keep their window reference; cross-origin pages still can't reach into us.
+  // (COEP/CORP are deliberately omitted — they'd break the cross-origin embeds
+  // we load (Spotify/Cast) AND our own embeddable player on other sites.)
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
   // ENFORCING structural CSP (promoted from report-only 2026-06 after 0
   // violations logged over the 7-day window). Covers the real XSS surface:
   // script/style/connect/frame/object/base/form-action. Tuned for the load
@@ -510,7 +594,9 @@ const SECURITY_HEADERS: Record<string, string> = {
     "media-src 'self' blob: data: https:",
     // Google Fonts woff2 files are served from fonts.gstatic.com.
     "font-src 'self' data: https://fonts.gstatic.com",
-    "connect-src 'self' https://*.cloudflareinsights.com https://*.posthog.com https://www.google-analytics.com https://region1.google-analytics.com",
+    // fonts.googleapis.com/gstatic: the service worker FETCHES the Google Fonts CSS +
+    // woff2 (to cache them — fonts render offline too); that SW fetch needs connect-src.
+    "connect-src 'self' https://*.cloudflareinsights.com https://*.posthog.com https://www.google-analytics.com https://region1.google-analytics.com https://fonts.googleapis.com https://fonts.gstatic.com",
     "worker-src 'self' blob:",
     "frame-src 'self' https://*.gstatic.com https://open.spotify.com https://challenges.cloudflare.com",
     "object-src 'none'",
@@ -530,6 +616,28 @@ const SECURITY_HEADERS: Record<string, string> = {
     'report-uri /api/csp-report'
   ].join('; ')
 };
+
+/**
+ * Build an HTML Response that ALWAYS carries the full SECURITY_HEADERS set
+ * (HSTS + CSP + X-Frame-Options + nosniff + Referrer/Permissions-Policy + COOP).
+ * Every worker-rendered HTML page routes through here so a NEW route can't ship
+ * bare — the drift that once left /stats /clip /press /watch unprotected.
+ * `extraHeaders` override the defaults when a route needs a bespoke value.
+ */
+function htmlResponse(
+  html: string,
+  cacheControl: string,
+  extraHeaders: Record<string, string> = {}
+): Response {
+  return new Response(html, {
+    headers: {
+      ...SECURITY_HEADERS,
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': cacheControl,
+      ...extraHeaders
+    }
+  });
+}
 
 class MetaRewriter {
   constructor(private seo: RouteSeo) {}
@@ -552,12 +660,15 @@ class MetaRewriter {
       // On a deep-linked TRACK route the visitor's intent is almost certainly
       // "play this track", so warm its audio early. `fetchpriority="low"` keeps
       // it behind the LCP hero image; the browser still fetches the metadata +
-      // first range so tap-to-sound feels instant on mobile. Album/content
-      // routes have no audioUrl → no preload. Save-Data users: the browser
-      // honors the header and skips low-priority preloads.
+      // first bytes so tap-to-sound feels instant. Use rel=prefetch — NOT
+      // `preload as=audio`, which browsers don't support (they warn + ignore it, so
+      // the old hint never actually warmed anything). prefetch warms the HTTP cache
+      // destination-agnostically at lowest priority, so the <audio> element (same URL
+      // + crossorigin) reuses it. Album/content routes have no audioUrl → no prefetch.
+      // Save-Data users: the browser honors the header and skips it.
       if (this.seo.audioUrl) {
         el.after(
-          `<link rel="preload" as="audio" href="${escapeHtmlAttr(this.seo.audioUrl)}" fetchpriority="low" crossorigin="anonymous">`,
+          `<link rel="prefetch" href="${escapeHtmlAttr(this.seo.audioUrl)}" crossorigin="anonymous">`,
           { html: true }
         );
       }
@@ -686,7 +797,10 @@ class SeoBodyRewriter {
  * block needs a per-request nonce — track that in citations.md follow-up.
  */
 class TelemetryRewriter {
-  constructor(private env: Env) {}
+  constructor(
+    private env: Env,
+    private is404 = false
+  ) {}
   async element(el: Element) {
     const key = (this.env.POSTHOG_PUBLIC_KEY || '').replace(/[^a-zA-Z0-9_-]/g, '');
     // We don't expose the full Sentry DSN — observability.ts only needs to
@@ -702,7 +816,7 @@ class TelemetryRewriter {
     } catch {
       /* KV blip → client computes its own order */
     }
-    const snippet = `<script>window.__POSTHOG_KEY__=${JSON.stringify(key)};window.__SENTRY_DSN__=${JSON.stringify(sentryEnabled ? 'configured' : '')};window.__AEON_SSR=${aeon};</script>`;
+    const snippet = `<script>window.__POSTHOG_KEY__=${JSON.stringify(key)};window.__SENTRY_DSN__=${JSON.stringify(sentryEnabled ? 'configured' : '')};window.__AEON_SSR=${aeon};window.__IS_404=${this.is404 ? 'true' : 'false'};</script>`;
     el.append(snippet, { html: true });
   }
 }
@@ -880,7 +994,7 @@ function renderClipPage(trackId: string, origin: string): string {
   <div class="stage">
     <video class="bg-vid" id="bgVid" autoplay muted loop playsinline preload="auto"></video>
     <div class="bg-vid-overlay"></div>
-    <div class="brand">bz · music.megabyte.space</div>
+    <div class="brand">bz · bz.rocks</div>
     <div class="cover"><img id="cover" src="/art/cover-${trackId}.jpg" onerror="this.onerror=null;this.src='/art/cover-panda-desiiignare.jpg';" alt="" /></div>
     <div class="meta">
       <h1 class="title">${title}</h1>
@@ -890,7 +1004,7 @@ function renderClipPage(trackId: string, origin: string): string {
       </div>
     </div>
     <div class="lyric" id="lyric"></div>
-    <div class="url">stream on spotify · bzmusic.win</div>
+    <div class="url">stream on spotify · bz.rocks</div>
   </div>
   <audio id="audio" src="/audio/${trackId}.mp3" preload="auto" crossorigin="anonymous"></audio>
 <script>
@@ -974,7 +1088,40 @@ function renderWatchPage(trackId: string, origin: string): string {
   const coverUrl = `${origin}${album?.cover ?? '/art/cover-signals.jpg'}`;
   const playerUrl = track ? `${origin}/${track.album}/${trackId}` : `${origin}/`;
   const watchUrl = `${origin}/watch/${trackId}`;
-  const desc = `${title} by bZ — cinematic music video. Watch the film.`;
+  // Interconnectedness: a film page shouldn't dead-end — link to every OTHER
+  // track that has a cinematic film (grounded in real Track.video entries, so it
+  // auto-grows as more films ship). Hidden when this is the only film.
+  const otherFilms = [...TRACK_BY_ID.values()].filter(t => t.video && t.id !== trackId);
+  const moreFilmsHtml = otherFilms.length
+    ? `<section class="film-more"><h2>More films</h2><div class="film-more__row">${otherFilms
+        .map(t => {
+          const cov = `${origin}${ALBUM_BY_ID.get(t.album)?.cover ?? '/art/cover-signals.jpg'}`;
+          return `<a class="film-more__card" href="${escapeHtmlAttr(`${origin}/watch/${t.id}`)}"><img src="${escapeHtmlAttr(cov)}" alt="" width="46" height="46" loading="lazy" /><span>${escapeXmlText(t.title)} &mdash; the film</span></a>`;
+        })
+        .join('')}</div></section>`
+    : '';
+  // Grounded, per-track description (VideoObject + meta/OG) — the track's REAL
+  // wisdom line beats a generic "watch the film" template for video SEO.
+  const desc = track?.wisdom
+    ? `${title} — a cinematic music video by bZ, Newark hustle-gospel. ${track.wisdom}`
+    : `${title} — a cinematic music video by bZ, Newark hustle-gospel.`;
+  // schema.org VideoObject — only for tracks that actually have a video, and only
+  // with fields we can ground in real data (no invented duration/interaction stats).
+  // uploadDate derives from the owning album's release date when known.
+  const videoJsonLd = track?.video
+    ? `<script type="application/ld+json">${JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'VideoObject',
+        name: `${title} — the film`,
+        description: desc,
+        thumbnailUrl: coverUrl,
+        contentUrl: videoUrl,
+        embedUrl: watchUrl,
+        ...(album?.releasedAt ? { uploadDate: album.releasedAt } : {}),
+        author: { '@type': 'MusicGroup', name: 'bZ' },
+        publisher: { '@type': 'Organization', name: 'bZ', url: origin }
+      })}</script>`
+    : '';
   return `<!doctype html><html lang="en"><head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -999,6 +1146,7 @@ function renderWatchPage(trackId: string, origin: string): string {
 <meta name="twitter:player:stream" content="${escapeHtmlAttr(videoUrl)}" />
 <meta name="twitter:player:stream:content_type" content="video/mp4" />
 <meta name="theme-color" content="#060610" />
+${videoJsonLd}
 <style>
   *,*::before,*::after{box-sizing:border-box}
   html,body{margin:0;height:100%;background:#060610;color:#f4f4ff;font-family:'Sora',system-ui,-apple-system,sans-serif}
@@ -1017,6 +1165,16 @@ function renderWatchPage(trackId: string, origin: string): string {
   .cta{color:#00E5FF;text-decoration:none;font:600 .68rem/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;
        border:1px solid color-mix(in srgb,#00E5FF 45%,transparent);border-radius:999px;padding:11px 18px;transition:.16s}
   .cta:hover{background:rgba(0,229,255,.1);transform:translateY(-1px)}
+  .film-story{max-width:64ch;margin:6px auto 0;padding-top:18px;border-top:1px solid rgba(255,255,255,.1);text-align:left}
+  .film-story h2{margin:0 0 8px;font:600 .62rem/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:#00E5FF}
+  .film-story p{margin:0;color:rgba(244,244,255,.86);font-size:.95rem;line-height:1.65}
+  .film-more{max-width:64ch;width:100%;margin:6px auto 0;padding-top:18px;border-top:1px solid rgba(255,255,255,.1)}
+  .film-more h2{margin:0 0 10px;font:600 .62rem/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:#00E5FF}
+  .film-more__row{display:flex;flex-wrap:wrap;gap:10px}
+  .film-more__card{display:flex;align-items:center;gap:10px;text-decoration:none;color:#f4f4ff;font-size:.9rem;
+        border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 13px 8px 8px;transition:.16s}
+  .film-more__card img{border-radius:6px;object-fit:cover;flex:none}
+  .film-more__card:hover{border-color:#00E5FF;background:rgba(0,229,255,.08);transform:translateY(-1px)}
 </style>
 </head><body>
   <nav class="wnav">
@@ -1029,7 +1187,33 @@ function renderWatchPage(trackId: string, origin: string): string {
     <h1>${escapeXmlText(title)} &mdash; the film</h1>
     ${track?.wisdom ? `<p class="wisd">${escapeXmlText(track.wisdom)}</p>` : ''}
     <a class="cta" href="${escapeHtmlAttr(playerUrl)}">Listen in the full player &rarr;</a>
+    <section id="filmStory" class="film-story" hidden>
+      <h2>The story behind the film</h2>
+      <p id="filmLiner"></p>
+    </section>
+    ${moreFilmsHtml}
   </main>
+  <script>
+    /* The story behind the film — surface the track's grounded AI liner note
+       (reuse /api/liner, Workers AI 70B, grounded, KV-cached). textContent-filled
+       (Trusted-Types safe), fail-soft, hidden until it loads. CSP-compliant:
+       script-src 'unsafe-inline' + connect-src 'self' (see SECURITY_HEADERS). */
+    (function () {
+      try {
+        fetch('/api/liner?track=' + encodeURIComponent(${JSON.stringify(trackId)}))
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (!d || !d.liner) return;
+            var el = document.getElementById('filmLiner');
+            var sec = document.getElementById('filmStory');
+            if (!el || !sec) return;
+            el.textContent = d.liner;
+            sec.hidden = false;
+          })
+          .catch(function () {});
+      } catch (e) {}
+    })();
+  </script>
 </body></html>`;
 }
 
@@ -1038,7 +1222,7 @@ function renderWatchPage(trackId: string, origin: string): string {
  * KV play/share counters plus catalog totals. Served at /stats and cached 300s
  * at the edge so the ~252 KV reads per render amortize to ~$0.
  */
-async function renderStatsPage(env: Env, origin: string): Promise<string> {
+async function renderStatsPage(env: Env, origin: string, ctx: ExecutionContext): Promise<string> {
   const rows: Array<{
     id: string;
     title: string;
@@ -1049,14 +1233,29 @@ async function renderStatsPage(env: Env, origin: string): Promise<string> {
   }> = [];
   let totalPlays = 0;
   let totalShares = 0;
-  for (const [id, track] of TRACK_BY_ID) {
-    const [p, s] = await Promise.all([
-      readCount(env.COUNTERS, `play:${id}`),
-      readCount(env.COUNTERS, `share:${id}`)
-    ]);
+  // Read all per-track counters in PARALLEL (batched to stay well under the
+  // subrequest cap) instead of sequentially — the old serial loop over 168
+  // tracks × 2 KV reads made a cold /stats render take tens of seconds.
+  const ids = [...TRACK_BY_ID.keys()];
+  const CHUNK = 60;
+  const counts: Array<{ id: string; p: number; s: number }> = [];
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const batch = await Promise.all(
+      ids.slice(i, i + CHUNK).map(async id => {
+        const [p, s] = await Promise.all([
+          readCount(env.COUNTERS, `play:${id}`),
+          readCount(env.COUNTERS, `share:${id}`)
+        ]);
+        return { id, p, s };
+      })
+    );
+    counts.push(...batch);
+  }
+  for (const { id, p, s } of counts) {
     totalPlays += p;
     totalShares += s;
     if (p || s) {
+      const track = TRACK_BY_ID.get(id)!;
       const album = ALBUM_BY_ID.get(track.album);
       rows.push({
         id,
@@ -1072,6 +1271,52 @@ async function renderStatsPage(env: Env, origin: string): Promise<string> {
   const fmt = (n: number) => n.toLocaleString('en-US');
   const albumCount = ALBUMS.length;
   const trackCount = TRACK_BY_ID.size;
+
+  // AI "state of the catalog" read — a grounded 1-2 sentence insight over the
+  // live totals + most-played list. Cache HIT → inject; MISS → generate async
+  // (ctx.waitUntil) + cache for the next load, so the page NEVER blocks on AI.
+  const insight = (await env.COUNTERS.get('stats-insight#v3')) || '';
+  if (!insight && env.AI && top.length >= 3) {
+    const topList = top
+      .slice(0, 6)
+      .map((r, i) => `${i + 1}. ${r.title} (${r.album}) — ${r.plays} plays, ${r.shares} shares`)
+      .join('\n');
+    ctx.waitUntil(
+      (async () => {
+        try {
+          const out = (await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+            messages: [
+              {
+                role: 'system',
+                content:
+                  "Write a short 'state of the catalog' read for bZ's live-stats page, GROUNDED ONLY in the totals + most-played list given. Name real trends (the leader, a dominant album, momentum). Voice: Newark hustle-gospel, Christian-gangster — hard but holy, confident. STRICT: 1-2 sentences, ~32 words max, no preamble, no markdown, no quotation marks, zero drug references, NEVER invent numbers or names, and LABEL every number correctly — PLAYS, SHARES, TRACKS, and ALBUMS are DIFFERENT metrics (e.g. never call the plays total 'tracks')."
+              },
+              {
+                role: 'user',
+                content: `TOTALS: ${totalPlays} plays, ${totalShares} shares, ${trackCount} tracks, ${albumCount} albums.\nMOST PLAYED:\n${topList}`
+              }
+            ],
+            max_tokens: 120,
+            temperature: 0.7
+          })) as { response?: string };
+          let text = (out.response || '').replace(/"/g, '').trim();
+          // 70B can echo the prompt's instruction framing (the 8B→70B leak class);
+          // suppress a generation that leaks instruction phrases (fail-soft to no
+          // insight). INSTRUCTION phrases ONLY — never the artist's own voice words
+          // ("Newark hustle-gospel"/"Christian-gangster"), which belong in the output.
+          if (/\b(grounded only|most-played list|no preamble|no markdown)\b/i.test(text)) text = '';
+          // Cache 1h — refreshes with the catalog's momentum, cheap to regen.
+          // 6h TTL outlives the stats HTML edge-cache (≤4h) so the client fetch
+          // of /api/stats-insight always finds a populated insight across a full
+          // cache window (the insight is served client-side, not baked into the
+          // cached HTML — see the /api/stats-insight endpoint + the fetch script).
+          if (text.length >= 20) await env.COUNTERS.put('stats-insight#v3', text, { expirationTtl: 21600 });
+        } catch {
+          /* fail-soft — no insight this round; the page renders without it */
+        }
+      })()
+    );
+  }
 
   const topRows = top.length
     ? top
@@ -1127,6 +1372,8 @@ async function renderStatsPage(env: Env, origin: string): Promise<string> {
   .top .cta { text-decoration:none; font-family:'JetBrains Mono',monospace; font-size:.72rem; text-transform:uppercase; letter-spacing:.18em; border:1px solid var(--line2); border-radius:999px; padding:8px 14px; color:var(--ink); }
   .hero { padding:64px 0 24px; text-align:center; }
   .hero .eyebrow { font-family:'JetBrains Mono',monospace; font-size:.72rem; letter-spacing:.32em; text-transform:uppercase; color:var(--accent); }
+  .hero .ai-read { margin:18px auto 0; max-width:58ch; font-family:'Sora',sans-serif; font-size:1.04rem; line-height:1.5; color:#9fb0cf; font-style:italic; }
+  .hero .ai-read em { font-style:normal; font-family:'JetBrains Mono',monospace; font-size:.6rem; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); opacity:.75; margin-left:4px; }
   .hero h1 { font-size:clamp(2.2rem,7vw,3.6rem); line-height:1.02; margin:.35em 0 .2em; font-weight:900; letter-spacing:-.02em; text-wrap:balance; }
   .hero p { color:var(--mute); max-width:52ch; margin:0 auto; line-height:1.55; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; margin:40px 0; }
@@ -1145,7 +1392,15 @@ async function renderStatsPage(env: Env, origin: string): Promise<string> {
   td.num { text-align:right; font-variant-numeric:tabular-nums; font-family:'JetBrains Mono',monospace; }
   td.empty { color:var(--mute); text-align:center; padding:32px; }
   .foot { margin-top:56px; color:var(--mute); font-size:.82rem; text-align:center; }
-  .foot a { color:var(--accent); text-decoration:none; }
+  .foot a { color:var(--accent); text-decoration:underline; text-underline-offset:2px; }
+  .geo { display:grid; gap:20px; }
+  .geo .geo-group h3 { font-family:'JetBrains Mono',monospace; font-size:.64rem; letter-spacing:.18em; text-transform:uppercase; color:var(--accent); margin:0 0 10px; }
+  .geo .geo-rows { display:flex; flex-wrap:wrap; gap:10px; }
+  .geo .geo-chip { display:inline-flex; align-items:baseline; gap:8px; border:1px solid var(--line); border-radius:999px; padding:8px 14px; background:rgba(255,255,255,.03); }
+  .geo .geo-chip .src { font-weight:700; font-size:.9rem; }
+  .geo .geo-chip .ct { font-variant-numeric:tabular-nums; font-family:'JetBrains Mono',monospace; color:var(--accent); }
+  .geo .geo-empty { color:var(--mute); line-height:1.55; }
+  .geo .geo-fresh { color:var(--mute); font-size:.74rem; font-family:'JetBrains Mono',monospace; letter-spacing:.08em; }
 </style>
 </head><body>
   <div class="top">
@@ -1158,6 +1413,7 @@ async function renderStatsPage(env: Env, origin: string): Promise<string> {
       <div class="eyebrow">By the numbers</div>
       <h1>The catalog, live.</h1>
       <p>Every play and share below is counted at the edge in real time. Newark hustle-gospel — written, produced, and engineered by bZ.</p>
+      <p class="ai-read" data-stats-insight${insight ? '' : ' hidden'}><span class="ai-read-text">${escapeHtmlAttr(insight)}</span> <em>· AI read</em></p>
     </header>
     <section class="grid" aria-label="Catalog totals">
       <div class="card"><div class="n">${fmt(totalPlays)}</div><div class="l">Plays</div></div>
@@ -1170,8 +1426,69 @@ async function renderStatsPage(env: Env, origin: string): Promise<string> {
       <thead><tr><th>#</th><th>Track</th><th class="num">Plays</th><th class="num">Shares</th></tr></thead>
       <tbody>${topRows}</tbody>
     </table>
+    <h2>AI discovery</h2>
+    <section id="geoPanel" class="geo" aria-label="AI discovery" aria-live="polite">
+      <p class="geo-empty">Measuring how AI assistants surface bZ — referrals arriving from an AI answer, and AI crawlers fetching the catalog.</p>
+    </section>
     <p class="foot">Counts refresh every few minutes. <a href="${origin}/">Open the player &rarr;</a></p>
   </div>
+  <script>
+    /* Always-fresh AI read: the stats HTML edge-caches for up to 4h, so the
+       baked-in insight can lag or be absent on the first cache-miss render.
+       Fetch the live value from KV (via /api/stats-insight) and fill it in —
+       bypasses the HTML cache, fail-soft (keyword page stands if it errors). */
+    (function () {
+      try {
+        fetch('/api/stats-insight')
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (!d || !d.insight) return;
+            var p = document.querySelector('[data-stats-insight]');
+            if (!p) return;
+            var t = p.querySelector('.ai-read-text');
+            if (t) t.textContent = d.insight;
+            p.hidden = false;
+          })
+          .catch(function () {});
+        /* #10 GEO — fill the AI-discovery panel from /api/geo. TT-safe DOM
+           building (/stats enforces Trusted Types → no innerHTML). Fail-soft;
+           the honest "measuring…" copy stands if it errors or is empty. */
+        fetch('/api/geo').then(function (r) { return r.ok ? r.json() : null; }).then(function (g) {
+          if (!g) return;
+          var panel = document.getElementById('geoPanel');
+          if (!panel) return;
+          function chip(src, ct) {
+            var c = document.createElement('span'); c.className = 'geo-chip';
+            var s = document.createElement('span'); s.className = 'src'; s.textContent = src; c.appendChild(s);
+            var n = document.createElement('span'); n.className = 'ct'; n.textContent = String(ct); c.appendChild(n);
+            return c;
+          }
+          function group(title, obj) {
+            var keys = Object.keys(obj || {});
+            if (!keys.length) return null;
+            keys.sort(function (a, b) { return obj[b] - obj[a]; });
+            var box = document.createElement('div'); box.className = 'geo-group';
+            var h = document.createElement('h3'); h.textContent = title; box.appendChild(h);
+            var rows = document.createElement('div'); rows.className = 'geo-rows';
+            keys.forEach(function (k) { rows.appendChild(chip(k, obj[k])); });
+            box.appendChild(rows);
+            return box;
+          }
+          var gr = group('Referrals from AI answers', g.referrers);
+          var gb = group('AI crawler visits', g.bots);
+          if (!gr && !gb) return;
+          while (panel.firstChild) panel.removeChild(panel.firstChild);
+          if (gr) panel.appendChild(gr);
+          if (gb) panel.appendChild(gb);
+          if (g.freshnessMin != null) {
+            var f = document.createElement('p'); f.className = 'geo-fresh';
+            f.textContent = 'Updated ' + (g.freshnessMin < 1 ? 'just now' : g.freshnessMin + 'm ago');
+            panel.appendChild(f);
+          }
+        }).catch(function () {});
+      } catch (e) {}
+    })();
+  </script>
 </body></html>`;
 }
 
@@ -1460,6 +1777,11 @@ function renderPressPage(trackId: string, origin: string): string {
   </div>
   <div class="spotify-embed" id="embed"></div>
 
+  <section id="pressStory" hidden>
+    <h2>The story behind &ldquo;${title}&rdquo;</h2>
+    <p class="bio press-liner" id="pressLiner"></p>
+  </section>
+
   <h2>About bZ</h2>
   <p class="bio">bZ is Brian Zalewski — full-stack engineer turned solo hustle-gospel artist out of Newark NJ. Six albums, fifty-plus tracks, Suno-assisted production. Christian-gangster ethic. Zero drug references. Family-reverent. Soup-kitchen serving. The grind and the gospel point the same direction. <em>Hard but holy.</em></p>
 
@@ -1562,6 +1884,25 @@ async function loadRelated() {
 }
 loadRelated();
 
+// The story behind this track — surface the grounded AI liner note (the
+// editorial angle an editor/playlister wants for an EPK). Reuses /api/liner
+// (Workers AI 70B, grounded, KV-cached); textContent-filled (Trusted-Types
+// safe), fail-soft — the kit stands if it's cold or errors.
+async function loadLiner() {
+  try {
+    const r = await fetch(ORIGIN + '/api/liner?track=' + encodeURIComponent(TRACK_ID));
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d || !d.liner) return;
+    const el = document.getElementById('pressLiner');
+    const sec = document.getElementById('pressStory');
+    if (!el || !sec) return;
+    el.textContent = d.liner;
+    sec.hidden = false;
+  } catch {}
+}
+loadLiner();
+
 async function loadMeta() {
   try {
     const r = await fetch('/api/spotify/track?title=' + encodeURIComponent(${JSON.stringify(title)}));
@@ -1615,8 +1956,46 @@ const worker = {
   }
 };
 
-async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
-  {
+    // Legacy-domain consolidation — music.megabyte.space + bzmusic.win (and the
+    // www.bz.rocks host) 301 → canonical https://bz.rocks, preserving path +
+    // query so every old link, share card, and search-index entry still lands.
+    // Runs before all other routing; these hosts reach the worker only to be
+    // redirected (see wrangler.toml routes + LEGACY_HOSTS).
+    if (LEGACY_HOSTS.has(url.hostname)) {
+      const dest = new URL(url.pathname + url.search, 'https://bz.rocks');
+      return new Response(null, {
+        status: 301,
+        headers: {
+          Location: dest.toString(),
+          'Cache-Control': 'public, max-age=3600',
+          'X-Content-Type-Options': 'nosniff'
+        }
+      });
+    }
+
+    // #10 GEO — count AI referrals + AI-crawler fetches. Gated to GET page
+    // requests (no /api, no assets, no file-extension paths) so sub-resources
+    // don't inflate it; detectGeoSource returns null for ordinary traffic, so a
+    // KV write fires ONLY on an AI-matched hit (writes bounded by AI-traffic
+    // volume — tiny on a personal site). waitUntil → zero added latency.
+    // Cost: ~2 KV writes/matched-hit × low AI-hit volume ≈ well under 1K/day free.
+    if (
+      request.method === 'GET' &&
+      !url.pathname.startsWith('/api/') &&
+      !url.pathname.startsWith('/assets/') &&
+      !/\.[a-z0-9]{2,5}$/i.test(url.pathname)
+    ) {
+      const geo = detectGeoSource(request);
+      if (geo) {
+        ctx.waitUntil(
+          Promise.all([
+            bumpCounter(env.COUNTERS, `geo:${geo.kind}:${geo.source}`),
+            env.COUNTERS.put('geo:last', String(Date.now()))
+          ]).then(() => undefined)
+        );
+      }
+    }
+
     // Consolidated content pages — Process / Theology / Support / Connect were
     // merged into /about (2026-06-09). 301 the retired slugs so old links, search
     // index entries, and direct navigation all land on the hub.
@@ -1657,12 +2036,38 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
       }
     }
 
+    // ── AVIF content-negotiation for cover art ──────────────────────────────
+    // Covers are 1200×1200 JPEG (~145KB). An AVIF sibling (~52% smaller, no
+    // visible quality loss — generated by scripts/gen-cover-avif.mjs) is served
+    // to the 94%+ of browsers that Accept image/avif, transparently: every
+    // <img src="/art/x.jpg"> — the static grid covers AND the JS-swapped
+    // transport/np-panel/cast covers — gets the smaller file with ZERO markup
+    // changes. Falls through to the JPEG when AVIF isn't accepted or no sibling
+    // exists. The Worker runs per-request (run_worker_first), so the negotiation
+    // is always fresh; Vary: Accept keeps any shared cache correct per-variant.
+    if (
+      request.method === 'GET' &&
+      /^\/art\/.+\.jpe?g$/i.test(url.pathname) &&
+      (request.headers.get('Accept') || '').includes('image/avif')
+    ) {
+      const avifPath = url.pathname.replace(/\.jpe?g$/i, '.avif');
+      const avifRes = await env.ASSETS.fetch(new Request(`${url.origin}${avifPath}`, { method: 'GET' }));
+      if (avifRes.ok && (avifRes.headers.get('Content-Type') || '').includes('image/avif')) {
+        const headers = new Headers(avifRes.headers);
+        headers.set('Content-Type', 'image/avif');
+        headers.set('Vary', 'Accept');
+        headers.set('Cache-Control', 'public, max-age=2592000, immutable');
+        return new Response(avifRes.body, { status: 200, headers });
+      }
+      // AVIF sibling missing/unservable → fall through to the JPEG.
+    }
+
     if (url.pathname === '/feed.xml' || url.pathname === '/rss.xml') {
       return new Response(buildRssFeed(url.origin), {
         headers: {
+          ...SECURITY_HEADERS,
           'Content-Type': 'application/rss+xml; charset=utf-8',
-          'Cache-Control': 'public, max-age=3600',
-          'X-Content-Type-Options': 'nosniff'
+          'Cache-Control': 'public, max-age=3600'
         }
       });
     }
@@ -1675,6 +2080,13 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
           'X-Content-Type-Options': 'nosniff'
         }
       });
+    }
+
+    // #3 "bZ in chat" — Model Context Protocol server (Streamable HTTP + MCP
+    // Apps). Lets ChatGPT / Claude search + explore the catalog with a playable
+    // widget. Read-only + public → no auth. Own module so the hot router stays lean.
+    if (url.pathname === '/mcp') {
+      return handleMcp(request);
     }
 
     if (url.pathname === '/health') {
@@ -1750,28 +2162,28 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
         let oeTitle: string;
         if (resolved.kind === 'track') {
           const track = TRACK_BY_ID.get(resolved.trackId)!;
-          embedUrl = `https://music.megabyte.space/embed/${resolved.albumId}/${resolved.trackId}`;
-          audioUrl = `https://music.megabyte.space${track.file}`;
-          thumbnail = `https://music.megabyte.space/og/track-${resolved.trackId}.jpg`;
+          embedUrl = `https://bz.rocks/embed/${resolved.albumId}/${resolved.trackId}`;
+          audioUrl = `https://bz.rocks${track.file}`;
+          thumbnail = `https://bz.rocks/og/track-${resolved.trackId}.jpg`;
           oeTitle = `${track.title} — bZ`;
         } else {
           const album = ALBUM_BY_ID.get(resolved.albumId)!;
-          embedUrl = `https://music.megabyte.space/embed/${resolved.albumId}`;
+          embedUrl = `https://bz.rocks/embed/${resolved.albumId}`;
           const firstTrackId = album.trackIds[0];
           const firstTrack = firstTrackId ? TRACK_BY_ID.get(firstTrackId) : null;
-          audioUrl = firstTrack ? `https://music.megabyte.space${firstTrack.file}` : '';
-          thumbnail = `https://music.megabyte.space${album.cover}`;
+          audioUrl = firstTrack ? `https://bz.rocks${firstTrack.file}` : '';
+          thumbnail = `https://bz.rocks${album.cover}`;
           oeTitle = `${album.name} — bZ`;
         }
         const html = `<iframe src="${escapeHtmlAttr(embedUrl)}" width="${maxwidth}" height="${maxheight}" frameborder="0" scrolling="no" allow="autoplay; encrypted-media" allowfullscreen title="${escapeHtmlAttr(oeTitle)}"></iframe>`;
         const payload: Record<string, unknown> = {
           version: '1.0',
           type: 'rich',
-          provider_name: 'bZ — music.megabyte.space',
-          provider_url: 'https://music.megabyte.space',
+          provider_name: 'bZ — bz.rocks',
+          provider_url: 'https://bz.rocks',
           title: oeTitle,
           author_name: 'bZ',
-          author_url: 'https://music.megabyte.space',
+          author_url: 'https://bz.rocks',
           html,
           width: maxwidth,
           height: maxheight,
@@ -1847,6 +2259,14 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
             type?: string;
             url?: string;
           };
+          if (
+            typeof parsed.message === 'string' &&
+            /ResizeObserver loop (?:completed with undelivered notifications|limit exceeded)|Object Not Found Matching Id:\d+|^Script error\.?$/i.test(
+              parsed.message.trim()
+            )
+          ) {
+            return new Response(null, { status: 204 });
+          }
           // Parse DSN: https://<public>@<host>/<project_id>
           const m = env.SENTRY_DSN.match(/^https:\/\/([^@]+)@([^/]+)\/(\d+)$/);
           if (m) {
@@ -1911,6 +2331,136 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
         return new Response(null, { status: 204 });
       }
 
+      // GET /api/vitals — aggregate the collected RUM (write-only until now) into
+      // p75 Core Web Vitals by route group. The field-data answer to "is LCP/INP
+      // actually bad for real users?" — headless probes are unreliable for
+      // audio/modal/deeplink pages (a track-page LCP read 0 in headless while the
+      // page paints fine). Aggregated only (no UA/IP/raw rows) → safe to expose;
+      // edge-cached 5m to bound the KV reads.
+      if (url.pathname === '/api/vitals' && request.method === 'GET') {
+        const cache = (caches as unknown as { default: Cache }).default;
+        const cacheKey = new Request(`${url.origin}/api/vitals`, { method: 'GET' });
+        const hit = await cache.match(cacheKey);
+        if (hit) return hit;
+        const listed = await env.COUNTERS.list({ prefix: 'vitals:', limit: 1000 });
+        const keys = listed.keys
+          .map(k => k.name)
+          .sort()
+          .reverse()
+          .slice(0, 300); // most-recent first; cap reads for cost
+        const rows: Array<Record<string, unknown>> = [];
+        await Promise.all(
+          keys.map(async k => {
+            const v = await env.COUNTERS.get(k);
+            if (!v) return;
+            try {
+              rows.push(JSON.parse(v) as Record<string, unknown>);
+            } catch {
+              /* skip malformed */
+            }
+          })
+        );
+        const routeGroup = (p: string): string => {
+          if (!p || p === '/') return 'home';
+          const segs = p.split('/').filter(Boolean);
+          return segs.length >= 2 ? 'track' : 'album-or-page';
+        };
+        const METRICS = ['lcp', 'inp', 'cls', 'ttfb'] as const;
+        const p75 = (arr: number[]): number | null => {
+          if (!arr.length) return null;
+          const s = [...arr].sort((a, b) => a - b);
+          const idx = Math.max(0, Math.min(s.length - 1, Math.ceil(0.75 * s.length) - 1));
+          return Math.round(s[idx]! * 1000) / 1000;
+        };
+        const agg = (subset: typeof rows): Record<string, { p75: number | null; n: number }> => {
+          const out: Record<string, { p75: number | null; n: number }> = {};
+          for (const m of METRICS) {
+            const vals = subset.map(r => r[m]).filter((x): x is number => typeof x === 'number');
+            out[m] = { p75: p75(vals), n: vals.length };
+          }
+          return out;
+        };
+        const byRoute: Record<string, unknown> = {};
+        for (const g of ['home', 'album-or-page', 'track']) {
+          byRoute[g] = agg(rows.filter(r => routeGroup(String(r.url ?? '')) === g));
+        }
+        // Field attribution: which interaction elements drive the SLOW (>200ms)
+        // INP, ranked by frequency + their p75 — so the next INP fix targets the
+        // real culprit, not a lab guess (empty until the new beacons accumulate).
+        const inpByTarget = new Map<string, number[]>();
+        for (const r of rows) {
+          const inp = typeof r.inp === 'number' ? r.inp : null;
+          if (inp == null || inp <= 200) continue;
+          const t = typeof r.inpt === 'string' && r.inpt ? r.inpt : '(unlabeled)';
+          const arr = inpByTarget.get(t) ?? [];
+          arr.push(inp);
+          inpByTarget.set(t, arr);
+        }
+        const slowInteractions = [...inpByTarget.entries()]
+          .map(([target, vals]) => ({ target, n: vals.length, p75: p75(vals) }))
+          .sort((a, b) => b.n - a.n)
+          .slice(0, 12);
+        // Phase breakdown of the slow (>200ms) interactions — the FIELD answer to
+        // "input-delay vs processing vs presentation" (single-frame INP is too
+        // noisy to measure in a headless lab). Tells us where INP time actually
+        // goes in the wild + whether the viz interaction-yield cut presentation.
+        const slowRows = rows.filter(r => typeof r.inp === 'number' && (r.inp as number) > 200);
+        const phaseVals = {
+          inputDelay: [] as number[],
+          processing: [] as number[],
+          presentation: [] as number[]
+        };
+        const byType = new Map<string, number>();
+        for (const r of slowRows) {
+          if (typeof r.inpd === 'number') phaseVals.inputDelay.push(r.inpd);
+          if (typeof r.inpp === 'number') phaseVals.processing.push(r.inpp);
+          if (typeof r.inpz === 'number') phaseVals.presentation.push(r.inpz);
+          const n = typeof r.inpn === 'string' && r.inpn ? r.inpn : '(none)';
+          byType.set(n, (byType.get(n) ?? 0) + 1);
+        }
+        const phaseP75 = {
+          inputDelay: p75(phaseVals.inputDelay),
+          processing: p75(phaseVals.processing),
+          presentation: p75(phaseVals.presentation)
+        };
+        const dominantPhase =
+          (['inputDelay', 'processing', 'presentation'] as const)
+            .map(k => ({ k, v: phaseP75[k] ?? 0 }))
+            .sort((a, b) => b.v - a.v)[0]?.k ?? null;
+        const inpTypes = [...byType.entries()]
+          .map(([type, n]) => ({ type, n }))
+          .sort((a, b) => b.n - a.n)
+          .slice(0, 6);
+        // Freshness — so a consumer can SEE whether this reflects CURRENT reality or a
+        // STALE window. A low-traffic site goes hours with no new beacon, and the KV
+        // aggregate then describes OLD sessions; without this signal that stale data
+        // reads as "now" and misleads CWV decisions (newest/oldest from each beacon ts).
+        const tss = rows
+          .map(r => (typeof r.ts === 'number' ? (r.ts as number) : null))
+          .filter((x): x is number => x != null && x > 0);
+        const nowMs = Date.now();
+        const newestAgeMin = tss.length ? Math.round((nowMs - Math.max(...tss)) / 60000) : null;
+        const oldestAgeMin = tss.length ? Math.round((nowMs - Math.min(...tss)) / 60000) : null;
+        const fresh = newestAgeMin != null && newestAgeMin <= 120; // a beacon within 2h
+        const payload = {
+          window: '24h',
+          samples: rows.length,
+          fresh,
+          freshness: { newestAgeMin, oldestAgeMin, samples: tss.length },
+          note:
+            'p75 per metric; lcp/inp/ttfb in ms, cls unitless. CWV targets: LCP<=2500, INP<=200, CLS<=0.1.' +
+            (fresh ? '' : ' STALE: newest sample >2h old (low traffic) — do NOT read as current.'),
+          overall: agg(rows),
+          byRoute,
+          slowInteractions,
+          inpPhases: { p75: phaseP75, dominant: dominantPhase, n: slowRows.length },
+          inpTypes
+        };
+        const resp = jsonResponse(payload, 200, { 'Cache-Control': 'public, max-age=300' }, request);
+        ctx.waitUntil(cache.put(cacheKey, resp.clone()));
+        return resp;
+      }
+
       // Public CSP-report sink. CSP-RO + future enforcing CSP can POST here.
       // Logged via Workers Tracing (auto-spans every fetch), retained 7 days
       // by KV with a per-violation key (hashed). Cheap, non-blocking.
@@ -1934,6 +2484,53 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
         return new Response(null, { status: 204 });
       }
 
+      // Always-fresh AI "state of the catalog" read — thin KV reader so the
+      // /stats page can fill it client-side (bypassing the HTML edge cache). The
+      // generation lives in renderStatsPage's waitUntil (70B, grounded); this
+      // just serves the cached value. Fail-soft {insight:''}. Edge-cache 5m.
+      if (url.pathname === '/api/stats-insight' && request.method === 'GET') {
+        const insight = (await env.COUNTERS.get('stats-insight#v3')) || '';
+        return jsonResponse({ insight }, 200, { 'Cache-Control': 'public, max-age=300' }, request);
+      }
+
+      // #10 GEO — aggregated AI-discovery counts (referrals + crawler fetches).
+      // Fixed source set → parallel reads, not a KV list scan. Aggregated-only
+      // (no PII), 60s edge cache, + a freshness signal so a quiet window reads as
+      // stale rather than silently "current" (per real-time-data-no-manual-refresh).
+      if (url.pathname === '/api/geo' && request.method === 'GET') {
+        const edge = (caches as unknown as { default: Cache }).default;
+        const cacheKey = new Request(`${url.origin}/api/geo`, { method: 'GET' });
+        const hit = await edge.match(cacheKey);
+        if (hit) return hit;
+        const [refCounts, botCounts, lastRaw] = await Promise.all([
+          Promise.all(GEO_REFERRER_SOURCES.map(s => readCount(env.COUNTERS, `geo:ref:${s}`))),
+          Promise.all(GEO_BOT_SOURCES.map(s => readCount(env.COUNTERS, `geo:bot:${s}`))),
+          env.COUNTERS.get('geo:last')
+        ]);
+        const referrers: Record<string, number> = {};
+        GEO_REFERRER_SOURCES.forEach((s, i) => {
+          if (refCounts[i] > 0) referrers[s] = refCounts[i];
+        });
+        const bots: Record<string, number> = {};
+        GEO_BOT_SOURCES.forEach((s, i) => {
+          if (botCounts[i] > 0) bots[s] = botCounts[i];
+        });
+        const lastMs = lastRaw ? Number(lastRaw) : 0;
+        const body = {
+          referrers,
+          bots,
+          totalReferrals: Object.values(referrers).reduce((a, b) => a + b, 0),
+          totalBotHits: Object.values(bots).reduce((a, b) => a + b, 0),
+          lastSeen: lastMs || null,
+          freshnessMin: lastMs ? Math.round((Date.now() - lastMs) / 60000) : null
+        };
+        const res = Response.json(body, {
+          headers: { ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=60' }
+        });
+        ctx.waitUntil(edge.put(cacheKey, res.clone()));
+        return res;
+      }
+
       if (url.pathname === '/api/stats' && request.method === 'GET') {
         // Edge-cache the whole snapshot for 60s. Without this, every visitor
         // triggered ~120 sequential KV reads (one play+share per track) on the
@@ -1944,13 +2541,25 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
         const cacheKey = new Request(`${url.origin}/api/stats`, { method: 'GET' });
         const hit = await edge.match(cacheKey);
         if (hit) return hit;
+        // Read all per-track counters in PARALLEL (batched under the subrequest
+        // cap) rather than serially — the old loop over ~168 tracks × 2 KV reads
+        // made the cold path ~9s (hiding behind the 15s edge cache isn't a fix).
         const out: Record<string, { plays: number; shares: number }> = {};
-        for (const id of TRACK_BY_ID.keys()) {
-          const [p, s] = await Promise.all([
-            readCount(env.COUNTERS, `play:${id}`),
-            readCount(env.COUNTERS, `share:${id}`)
-          ]);
-          if (p || s) out[id] = { plays: p, shares: s };
+        const statIds = [...TRACK_BY_ID.keys()];
+        const STAT_CHUNK = 60;
+        for (let i = 0; i < statIds.length; i += STAT_CHUNK) {
+          const batch = await Promise.all(
+            statIds.slice(i, i + STAT_CHUNK).map(async id => {
+              const [p, s] = await Promise.all([
+                readCount(env.COUNTERS, `play:${id}`),
+                readCount(env.COUNTERS, `share:${id}`)
+              ]);
+              return [id, p, s] as const;
+            })
+          );
+          for (const [id, p, s] of batch) {
+            if (p || s) out[id] = { plays: p, shares: s };
+          }
         }
         // 15s edge cache (was 60s) so every browser converges on the same global
         // counts within seconds — still cheap (one warm snapshot shared per colo).
@@ -2329,7 +2938,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
         const trackId = (url.searchParams.get('track') || '').trim();
         if (!VALID_TRACK_ID.test(trackId) || !TRACK_BY_ID.has(trackId))
           return jsonResponse({ error: 'unknown_track' }, 404, {}, request);
-        const cacheK = `liner:${trackId}#v2`;
+        const cacheK = `liner:${trackId}#v3`;
         const cached = await env.COUNTERS.get(cacheK);
         if (cached)
           return jsonResponse(
@@ -2344,13 +2953,15 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
           return jsonResponse({ liner: null, throttled: true }, 200, {}, request);
         const track = TRACK_BY_ID.get(trackId)!;
         const album = ALBUM_BY_ID.get(track.album);
-        const lyricSnippet = (track.lyrics || []).filter(Boolean).slice(0, 8).join(' / ');
+        // Sung lines only — skip the "# Title" heading + "[Section]" markers so
+        // the model grounds on real lyrics, not markdown structure tokens.
+        const lyricSnippet = firstSungLines(track, 14).join(' / ');
         const system =
-          "Write a short 'story behind the song' liner note for bZ's track, GROUNDED ONLY in the provided title, album, vibe, wisdom line, and lyric excerpt — interpret the song's meaning and spirit. Voice: Newark hustle-gospel, Christian-gangster ethic — hard but holy, reverent. STRICT: 2-3 sentences, ~55 words max, zero drug references. NEVER invent people, names, places, dates, or biographical events — describe what the song is ABOUT, never a made-up backstory. No preamble, no quotation marks, no markdown. Output only the note.";
+          "Write a short 'story behind the song' liner note for bZ's track, drawing ONLY on the provided title, album, vibe, wisdom line, and lyric excerpt — interpret the song's meaning and spirit. Anchor the note in something CONCRETE + specific to THIS song — a real image, action, metaphor, or turn of phrase from its lyrics or title — NEVER interchangeable abstractions like 'resilience', 'determination', or 'hard-won wisdom' that could describe any track. Voice: Newark hustle-gospel, Christian-gangster ethic — hard but holy, reverent. STRICT: 2-3 sentences, ~55 words max, zero drug references. NEVER invent people, names, places, dates, or biographical events — describe what the song is ABOUT, never a made-up backstory. No preamble, no quotation marks, no markdown. Output only the note.";
         const user = `Track: "${track.title}" from the album "${album?.name ?? 'bZ'}".\nVibe: ${track.vibe}.\nWisdom line: ${track.wisdom}.\nLyric excerpt: ${lyricSnippet}`;
         let liner = '';
         try {
-          const out = (await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8', {
+          const out = (await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
             messages: [
               { role: 'system', content: system },
               { role: 'user', content: user }
@@ -2366,6 +2977,643 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
         // 30-day cache — liner notes are stable per track.
         ctx.waitUntil(env.COUNTERS.put(cacheK, liner, { expirationTtl: 2592000 }));
         return jsonResponse({ liner }, 200, { 'Cache-Control': 'public, max-age=86400' }, request);
+      }
+
+      // AI "the wisdom, in action" — ONE grounded line on HOW this song LIVES OUT
+      // its wisdom (a Robert Greene law or a scripture — the catalog's defining
+      // framework), from the song's real lyrics. Closes the gap where the wisdom
+      // quote is SHOWN on every track but never CONNECTED to the song. Same
+      // Workers-AI + KV-cache + fail-soft pattern as /api/liner.
+      if (url.pathname === '/api/wisdom' && request.method === 'GET') {
+        const trackId = (url.searchParams.get('track') || '').trim();
+        if (!VALID_TRACK_ID.test(trackId) || !TRACK_BY_ID.has(trackId))
+          return jsonResponse({ error: 'unknown_track' }, 404, {}, request);
+        const track = TRACK_BY_ID.get(trackId)!;
+        if (!track.wisdom) return jsonResponse({ how: null }, 200, {}, request);
+        const cacheK = `wisdom-how:${trackId}#v1`;
+        const cached = await env.COUNTERS.get(cacheK);
+        if (cached)
+          return jsonResponse(
+            { how: cached, cached: true },
+            200,
+            { 'Cache-Control': 'public, max-age=86400' },
+            request
+          );
+        if (!env.AI) return jsonResponse({ how: null }, 200, {}, request);
+        if (await rateLimitedCount(env.COUNTERS, ip, 'wisdom', 'minute', 12, 60))
+          return jsonResponse({ how: null, throttled: true }, 200, {}, request);
+        const album = ALBUM_BY_ID.get(track.album);
+        const lyricSnippet = firstSungLines(track, 14).join(' / ');
+        const system =
+          "In ONE vivid line, explain HOW this bZ song LIVES OUT its wisdom line (a Robert Greene law or a scripture) — name the SPECIFIC action, image, character, or move IN THE SONG that embodies it, drawn ONLY from the title/vibe/lyrics given. Lead with the song's OWN concrete detail. Do NOT restate or quote the law/verse. NEVER use interchangeable faith-platitudes that fit any bZ song — BANNED phrasings: 'through faith and action', 'faith in action', 'embodies resilience/determination/strength', 'a testament to', 'hard-won wisdom', 'holy fire'. Voice: Newark hustle-gospel — hard but holy. STRICT: ONE line, ~18 words max, no preamble, no quotation marks, no markdown, no 'Law N', zero drug references. NEVER invent people, places, or facts. Output only the line.";
+        const user = `Song: "${track.title}" (${album?.name ?? 'bZ'}). Vibe: ${track.vibe}. Wisdom to embody: ${track.wisdom}. Lyrics: ${lyricSnippet}`;
+        let how = '';
+        try {
+          const out = (await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+            messages: [
+              { role: 'system', content: system },
+              { role: 'user', content: user }
+            ],
+            max_tokens: 60,
+            temperature: 0.75
+          })) as { response?: string };
+          how = (out.response || '')
+            .split(/\r?\n/)[0]!
+            .trim()
+            .replace(/^["'`*]+|["'`*]+$/g, '')
+            .trim();
+        } catch {
+          how = '';
+        }
+        // Anti-generic backstop: reject faith-platitude frames that fit any song
+        // (a prompt alone doesn't reliably hold on a homogeneous gospel catalog).
+        const GENERIC =
+          /\bthrough faith and action\b|\bfaith in action\b|\bembodies?\s+(?:resilience|determination|strength|the ?law)\b|\ba testament to\b|\bhard-?won wisdom\b/i;
+        if (GENERIC.test(how)) how = '';
+        if (how.length > 140) how = how.slice(0, 137).trimEnd() + '…';
+        if (how.length < 10) return jsonResponse({ how: null }, 200, {}, request);
+        ctx.waitUntil(env.COUNTERS.put(cacheK, how, { expirationTtl: 2592000 }));
+        return jsonResponse({ how }, 200, { 'Cache-Control': 'public, max-age=86400' }, request);
+      }
+
+      // AI lyric deep-dive — "what it's really saying": 3 grounded interpretive
+      // beats per track. Same Workers-AI + KV-cache + fail-soft pattern as
+      // /api/liner, but grounds on MORE sung lines and returns a typed string[]
+      // so the UI can render a list. Cheap inference → a thin surface (a flat
+      // liner note) taken 100 miles further (per ai-abundance-maximalism).
+      if (url.pathname === '/api/meaning' && request.method === 'GET') {
+        const trackId = (url.searchParams.get('track') || '').trim();
+        if (!VALID_TRACK_ID.test(trackId) || !TRACK_BY_ID.has(trackId))
+          return jsonResponse({ error: 'unknown_track' }, 404, {}, request);
+        const cacheK = `meaning:${trackId}#v3`;
+        const cached = await env.COUNTERS.get(cacheK);
+        if (cached)
+          return jsonResponse(
+            { points: JSON.parse(cached) as string[], cached: true },
+            200,
+            { 'Cache-Control': 'public, max-age=86400' },
+            request
+          );
+        if (!env.AI) return jsonResponse({ points: [] }, 200, {}, request);
+        if (await rateLimitedCount(env.COUNTERS, ip, 'meaning', 'minute', 12, 60))
+          return jsonResponse({ points: [], throttled: true }, 200, {}, request);
+        const track = TRACK_BY_ID.get(trackId)!;
+        const album = ALBUM_BY_ID.get(track.album);
+        const lyricSnippet = firstSungLines(track, 20).join(' / ');
+        const system =
+          "You interpret the MEANING of bZ's track in exactly 3 short beats, drawing ONLY on the provided title, album, vibe, wisdom line, and lyric excerpt. Voice: Newark hustle-gospel, Christian-gangster ethic — hard but holy, reverent. Each beat is ONE plain sentence, max ~16 words, naming a SPECIFIC theme/tension/turn ANCHORED in a concrete image, line, or action from THIS song's lyrics — NEVER an interchangeable virtue ('generosity', 'redemption', 'faith', 'nourishment') that could describe any track. STRICT: output EXACTLY 3 lines, one beat per line, zero drug references, NO numbering, NO bullets, NO markdown, NO preamble, NO quotation marks. NEVER invent people, names, places, dates, or biographical events — interpret the words given, never a made-up backstory.";
+        const user = `Track: "${track.title}" from the album "${album?.name ?? 'bZ'}".\nVibe: ${track.vibe}.\nWisdom line: ${track.wisdom}.\nLyric excerpt: ${lyricSnippet}`;
+        let points: string[] = [];
+        try {
+          const out = (await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+            messages: [
+              { role: 'system', content: system },
+              { role: 'user', content: user }
+            ],
+            max_tokens: 220,
+            temperature: 0.7
+          })) as { response?: string };
+          points = (out.response || '')
+            .split(/\r?\n+/)
+            .map(l =>
+              l
+                .replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '')
+                .replace(/^["']+|["']+$/g, '')
+                .trim()
+            )
+            .filter(l => l.length >= 12)
+            .slice(0, 3);
+        } catch {
+          points = [];
+        }
+        if (points.length < 2) return jsonResponse({ points: [] }, 200, {}, request);
+        ctx.waitUntil(env.COUNTERS.put(cacheK, JSON.stringify(points), { expirationTtl: 2592000 }));
+        return jsonResponse({ points }, 200, { 'Cache-Control': 'public, max-age=86400' }, request);
+      }
+
+      // AI vibe matcher — natural-language discovery over the FULL catalog.
+      // The Cmd+K palette calls this when a query reads like a mood ("late
+      // night drive", "songs about faith") rather than a title. The model
+      // ranks REAL track ids only (every returned id is re-validated against
+      // TRACK_BY_ID — the authoritative catalog is the source of truth; the AI
+      // only interprets + ranks). KV-cached 7d, rate-limited, fail-soft.
+      if (url.pathname === '/api/vibe' && request.method === 'GET') {
+        const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
+        if (q.length < 2) return jsonResponse({ picks: [] }, 200, {}, request);
+        const norm = q.toLowerCase().replace(/\s+/g, ' ');
+        const cacheK = `vibe:${norm}#v4`;
+        const cached = await env.COUNTERS.get(cacheK);
+        if (cached)
+          return jsonResponse(
+            { picks: JSON.parse(cached) as Array<{ id: string; why: string }>, cached: true },
+            200,
+            { 'Cache-Control': 'public, max-age=86400' },
+            request
+          );
+        if (!env.AI) return jsonResponse({ picks: [] }, 200, {}, request);
+        if (await rateLimitedCount(env.COUNTERS, ip, 'vibe', 'minute', 15, 60))
+          return jsonResponse({ picks: [], throttled: true }, 200, {}, request);
+        const catalog = [...TRACK_BY_ID.values()]
+          .map(
+            t =>
+              `${t.id} | ${t.title} | ${ALBUM_BY_ID.get(t.album)?.name ?? 'bZ'} | ${t.vibe} | ${t.wisdom ?? ''}`
+          )
+          .join('\n');
+        // Hardened like /api/similar: the 8B leaked a `reason:` prefix + emitted
+        // circular non-reasons ("X matches the <query> mood") + padded to 6 with
+        // off-intent tracks. 70B + forbid-genre/circular/template + concrete-tie +
+        // GOOD/BAD examples + "fewer beats padding", backstopped in the parser.
+        const system =
+          "You are bZ's music search. From the CATALOG (each line `id | title | album | vibe | wisdom`), choose the tracks whose THEME, STORY, PLACE, SCRIPTURE, CHARACTER, or EMOTION genuinely fits the listener's QUERY. Output ONLY lines `id | reason` — the id copied EXACTLY from the catalog; the reason a VIVID 5-10 word phrase naming the CONCRETE image, action, place, character, or line IN THAT track that ties it to the query. Refer to the track by its TITLE, NEVER its id-slug. Every track is gospel-rap, so the GENRE is NEVER a reason. The reason MUST add a concrete detail the query does NOT already contain — NEVER a terse 2-3 word label that just re-labels the query's own words. BAD (echoes the query, says nothing): 'Late night prayer', 'City driving', 'Fast escape', 'matches the mood', 'fits the vibe', 'is a song about X'. GOOD (concrete, adds an image): 'Mother waiting at the checkpoint line', 'Surrender at the bruised-hands table', 'Sweat-soaked confession on the midnight climb'. Return ONLY genuine fits — FEWER is better than padding; return NOTHING rather than a track that does not truly fit. Max 6, best first. No preamble, no markdown, no numbering; NEVER a track absent from the catalog. Christian-gangster ethic; zero drug references.";
+        const user = `QUERY: ${q}\n\nCATALOG:\n${catalog}`;
+        let picks: Array<{ id: string; why: string }> = [];
+        try {
+          const out = (await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+            messages: [
+              { role: 'system', content: system },
+              { role: 'user', content: user }
+            ],
+            max_tokens: 320,
+            temperature: 0.5
+          })) as { response?: string };
+          // A reason that just restates the query as "the mood" / "is a song about"
+          // is a non-reason (the #1 generic tell); a leaked `reason:`/`why:` prefix
+          // is prompt-format bleed. Strip the prefix, then reject circular + genre-only.
+          const circular =
+            /\bmatches the .*(?:mood|vibe|query)\b|\bfits the .*(?:mood|vibe|query)\b|\bis a song about\b|^["']?[a-z0-9-]+["']?\s+matches\b/i;
+          const genreOnly =
+            /^(?:(?:epic|latin|hard|holy|dark|raw)\s+)?gospel[\s-]?trap(?:\s+(?:vibe|sound|energy))?$|^(?:same|similar)\s+(?:vibe|sound|genre|energy)$/i;
+          // Query-echo detection: a reason whose every content word is already in
+          // the query ADDS nothing — it just re-labels the query (e.g. query "late
+          // night prayer" -> reason "Late night prayer"). That's a non-reason; the
+          // regex above misses it, so catch it by token-overlap and backfill from
+          // the track's own vibe (concrete + grounded) rather than drop a real match.
+          const STOP = new Set(
+            'the a an of to in on at for and or with through my your this that is are be it his her their from into over as by not no you we they i me on off up out'.split(
+              ' '
+            )
+          );
+          const toks = (s: string) =>
+            s
+              .toLowerCase()
+              .replace(/[^a-z0-9\s]/g, ' ')
+              .split(/\s+/)
+              .filter(w => w && !STOP.has(w));
+          const qTok = new Set(toks(q));
+          const isEcho = (s: string) => {
+            const t = toks(s);
+            return t.length > 0 && t.every(w => qTok.has(w));
+          };
+          const seen = new Set<string>();
+          for (const line of (out.response || '').split(/\r?\n+/)) {
+            const parts = line.split('|');
+            const rawId = parts[0];
+            if (parts.length < 2 || !rawId) continue;
+            const id = rawId.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim();
+            let why = parts
+              .slice(1)
+              .join('|')
+              .trim()
+              .replace(/^\s*(?:reason|why|mood|track)\s*[:\-]\s*/i, '')
+              .replace(/^["']+|["']+$/g, '')
+              .trim();
+            if (!TRACK_BY_ID.has(id) || seen.has(id) || why.length < 4) continue;
+            // Drop circular / genre-only / id-as-title non-reasons.
+            if (circular.test(why) || genreOnly.test(why) || why.toLowerCase().includes(id)) continue;
+            // Terse query-echo -> backfill from the track's own vibe (keep the match).
+            if (isEcho(why)) {
+              const vibe = (TRACK_BY_ID.get(id)?.vibe || '').trim();
+              if (vibe && !isEcho(vibe)) why = vibe.length > 52 ? vibe.slice(0, 50).trimEnd() + '…' : vibe;
+            }
+            seen.add(id);
+            picks.push({ id, why });
+            if (picks.length >= 6) break;
+          }
+        } catch {
+          picks = [];
+        }
+        if (!picks.length) return jsonResponse({ picks: [] }, 200, {}, request);
+        ctx.waitUntil(env.COUNTERS.put(cacheK, JSON.stringify(picks), { expirationTtl: 604800 }));
+        return jsonResponse({ picks }, 200, { 'Cache-Control': 'public, max-age=86400' }, request);
+      }
+
+      // AI segue — "why the next track flows from this one". Grounds a one-line
+      // DJ transition on both tracks (title/album/vibe/wisdom). Same Workers-AI
+      // + KV-cache + fail-soft pattern as /api/liner. Powers the now-playing
+      // "Up next" card. Cheap inference → the autoplay hand-off gets a reason.
+      if (url.pathname === '/api/segue' && request.method === 'GET') {
+        const fromId = (url.searchParams.get('from') || '').trim();
+        const toId = (url.searchParams.get('to') || '').trim();
+        if (
+          !VALID_TRACK_ID.test(fromId) ||
+          !VALID_TRACK_ID.test(toId) ||
+          !TRACK_BY_ID.has(fromId) ||
+          !TRACK_BY_ID.has(toId)
+        )
+          return jsonResponse({ error: 'unknown_track' }, 404, {}, request);
+        const cacheK = `segue:${fromId}>${toId}#v5`;
+        const cached = await env.COUNTERS.get(cacheK);
+        if (cached)
+          return jsonResponse(
+            { why: cached, cached: true },
+            200,
+            { 'Cache-Control': 'public, max-age=86400' },
+            request
+          );
+        if (!env.AI) return jsonResponse({ why: null }, 200, {}, request);
+        if (await rateLimitedCount(env.COUNTERS, ip, 'segue', 'minute', 20, 60))
+          return jsonResponse({ why: null, throttled: true }, 200, {}, request);
+        const from = TRACK_BY_ID.get(fromId)!;
+        const to = TRACK_BY_ID.get(toId)!;
+        const fromAlbum = ALBUM_BY_ID.get(from.album);
+        const toAlbum = ALBUM_BY_ID.get(to.album);
+        const segueLyric = (t: typeof from | typeof to): string =>
+          (STATIC_LYRICS[t.id] || [])
+            .map(l => l.trim())
+            .find(l => l.length > 8 && l.length < 70 && !/^[[(]/.test(l)) ?? '';
+        const fromLyric = segueLyric(from);
+        const toLyric = segueLyric(to);
+        const system =
+          "You are bZ's DJ explaining a segue — why the NEXT track flows from the CURRENT one, drawing ONLY on the two songs' titles, albums, vibes, wisdom, and lyric lines. EVERY track is holy gospel-rap, so a generic spiritual bridge is a NON-reason: NEVER write 'holy vibes/faith/wisdom' or 'shared faith/wisdom'. Describe the bridge ITSELF as a vivid fragment — a specific shared image, place, character, or scripture, OR a precise energy shift. GOOD (these show the STYLE ONLY — build YOUR fragment from THIS pair's own vibes/images/lyrics, and NEVER reuse an example's words or opener): 'Crossing borders, prophecy to mercy' · 'The same cracked-window bus rolls on'. NEVER begin with 'Darkness shifts to' or any reused template opener. BAD (never do this): 'Chef Lu links the two tracks', 'Steel connects both tracks' — naming the bridge then tacking on 'the two tracks'/'both tracks' is filler. STRICT: ONE fragment, max ~14 words, NEVER the words 'both tracks', 'the two tracks', 'these tracks', or 'the tracks'; no preamble, no markdown, no quotation marks, zero drug references. NEVER invent facts; interpret what's given.";
+        const user = `CURRENT: "${from.title}" (${fromAlbum?.name ?? 'bZ'}) — vibe: ${from.vibe}; wisdom: ${from.wisdom}${fromLyric ? `; a line: ${fromLyric}` : ''}\nNEXT: "${to.title}" (${toAlbum?.name ?? 'bZ'}) — vibe: ${to.vibe}; wisdom: ${to.wisdom}${toLyric ? `; a line: ${toLyric}` : ''}`;
+        let why = '';
+        try {
+          const out = (await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+            messages: [
+              { role: 'system', content: system },
+              { role: 'user', content: user }
+            ],
+            max_tokens: 90,
+            temperature: 0.7
+          })) as { response?: string };
+          why = (out.response || '')
+            .split(/\r?\n/)[0]!
+            .trim()
+            .replace(/^["']+|["']+$/g, '');
+          // Reject constant-axis platitudes + the "...the two tracks" filler
+          // frame — every track is holy gospel-rap, so "holy vibes bind both
+          // tracks" / "Steel links the two tracks" is a non-reason/filler (the #1
+          // generic-prose tell). First strip a trailing "… <verb> the two tracks"
+          // clause (keeps a real kernel); then reject if what remains is still a
+          // bare platitude. Fail-soft to null: the up-next card still names the
+          // real next track, just without a hollow "why".
+          why = why
+            .replace(
+              /\s*,?\s*(?:that\s+)?(?:connect(?:s|ing)?|link(?:s|ing)?|bridg(?:e|es|ing)|bind(?:s|ing)?|unit(?:e|es|ing)|tie(?:s)?)\s+(?:the\s+)?(?:two|both|these)\s+tracks\b\.?$/i,
+              ''
+            )
+            .trim()
+            .replace(/[,;:]+$/, '');
+          if (
+            /\b(?:both|the two|these)\s+tracks\b|^(?:holy|shared)\s+\w+\s+(?:binds?|bridges?|links?|unites?|connects?)\b/i.test(
+              why
+            )
+          )
+            why = '';
+        } catch {
+          why = '';
+        }
+        // Example-parrot backstop: the few-shot GOOD example got copied verbatim
+        // ungrounded — "Darkness shifts to X" (the old example opener) + "neon
+        // skies" (example imagery no real bZ track uses) recurred ~50% of samples.
+        // Reject them → fail-soft null (the up-next card still names the track).
+        if (/^\s*darkness shifts to\b/i.test(why) || /\bneon skies\b/i.test(why)) why = '';
+        if (why.length < 12) return jsonResponse({ why: null }, 200, {}, request);
+        ctx.waitUntil(env.COUNTERS.put(cacheK, why, { expirationTtl: 2592000 }));
+        return jsonResponse({ why }, 200, { 'Cache-Control': 'public, max-age=86400' }, request);
+      }
+
+      // AI share caption — a catchy, GROUNDED one-liner for sharing a track or
+      // album to social. Replaces the bland "Title — bZ" default (the same copy
+      // on every network) with a real hook drawn ONLY from the track/album's
+      // title, vibe, wisdom (+ one lyric line). Same Workers-AI + KV-cache(30d)
+      // + fail-soft pattern; the client falls back to the generic text when this
+      // returns null. Capped ≤180 chars so it fits X and every other field.
+      if (url.pathname === '/api/sharecopy' && request.method === 'GET') {
+        const trackId = (url.searchParams.get('track') || '').trim();
+        const albumId = (url.searchParams.get('album') || '').trim();
+        const isTrack = trackId.length > 0;
+        const id = isTrack ? trackId : albumId;
+        if (isTrack ? !TRACK_BY_ID.has(trackId) : !ALBUM_BY_ID.has(albumId))
+          return jsonResponse({ error: 'unknown_target' }, 404, {}, request);
+        const cacheK = `sharecopy:${isTrack ? 't' : 'a'}:${id}#v2`;
+        const cached = await env.COUNTERS.get(cacheK);
+        if (cached)
+          return jsonResponse(
+            { caption: cached, cached: true },
+            200,
+            { 'Cache-Control': 'public, max-age=86400' },
+            request
+          );
+        if (!env.AI) return jsonResponse({ caption: null }, 200, {}, request);
+        if (await rateLimitedCount(env.COUNTERS, ip, 'sharecopy', 'minute', 20, 60))
+          return jsonResponse({ caption: null, throttled: true }, 200, {}, request);
+        let facts = '';
+        if (isTrack) {
+          const t = TRACK_BY_ID.get(trackId)!;
+          const album = ALBUM_BY_ID.get(t.album);
+          const lyric = (STATIC_LYRICS[t.id] || [])
+            .map(l => l.trim())
+            .find(l => l.length > 8 && l.length < 70 && !/^[\[(]/.test(l));
+          facts = `SONG: "${t.title}" from the album ${album?.name ?? 'bZ'}\nvibe: ${t.vibe}\nwisdom: ${t.wisdom ?? ''}${lyric ? `\na line from it: ${lyric}` : ''}`;
+        } else {
+          const a = ALBUM_BY_ID.get(albumId)!;
+          facts = `ALBUM: "${a.name}" by bZ\ntagline: ${a.tagline ?? ''}\nabout: ${a.description ?? ''}`;
+        }
+        const system =
+          'You write ONE irresistible social share caption for bZ\'s gospel-rap music, drawing ONLY on the details given. Make a stranger want to press play. Voice: Newark hustle-gospel — street-smart, faith-rooted, cinematic. LEAD WITH THIS SONG\'S OWN concrete image, story, place, or a vivid line from it — the specific detail that sets it apart from every other track. NEVER open with generic faith-words that could describe any gospel song. BAD (banned — says nothing, fits every bZ track): "Holy vibes from <album>", "Hard holy vibes", "Gospel vibes", "Holy beats". GOOD (concrete, specific to the song): "Mama called us Baby Sharks in the dark", "A CBO pen against a trillion-dollar hole", "Killed the dragon, kept the mercy". STRICT: one line, max ~22 words AND under 170 characters, no hashtags, at most one tasteful emoji, no quotation marks, no markdown, no preamble, zero drug references. NEVER invent facts, numbers, features, or collaborators — interpret only what is given. Output ONLY the caption text.';
+        let caption = '';
+        try {
+          const out = (await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+            messages: [
+              { role: 'system', content: system },
+              { role: 'user', content: facts }
+            ],
+            max_tokens: 90,
+            temperature: 0.85
+          })) as { response?: string };
+          caption = (out.response || '')
+            .split(/\r?\n/)[0]!
+            .trim()
+            .replace(/^["'`*]+|["'`*]+$/g, '')
+            .trim();
+        } catch {
+          caption = '';
+        }
+        // Suppress-on-leak: drop ONLY unambiguous instruction phrasing (fail-soft
+        // to the client's generic text). Kept tight on purpose — the artist's own
+        // vocabulary ("gospel-rap", "Newark hustle-gospel") is legit caption copy,
+        // not a prompt leak, so it must NOT be suppressed.
+        if (/\b(drawing only on|output only the|interpret only what|never invent)\b/i.test(caption))
+          caption = '';
+        // Anti-generic backstop: "(hard) holy/gospel vibes/beats" is a formula
+        // that fits EVERY bZ track — reject it and backfill from the song's OWN
+        // words (a vivid lyric) or the album's tagline, both grounded + concrete.
+        // Per ai-abundance: a prompt alone doesn't reliably hold the invariant.
+        const GENERIC_CAP = /\b(?:hard\s+)?(?:holy|gospel)\s+(?:vibes?|beats?)\b/i;
+        if (!caption || GENERIC_CAP.test(caption)) {
+          if (isTrack) {
+            const t = TRACK_BY_ID.get(trackId)!;
+            const line = (STATIC_LYRICS[t.id] || [])
+              .map(l => l.trim())
+              .find(l => l.length > 14 && l.length < 90 && !/^[[(]/.test(l) && !GENERIC_CAP.test(l));
+            if (line) caption = line.length > 160 ? line.slice(0, 157).trimEnd() + '…' : line;
+            else caption = '';
+          } else {
+            const a = ALBUM_BY_ID.get(albumId)!;
+            caption = a.tagline ? a.tagline.slice(0, 160) : '';
+          }
+        }
+        if (caption.length > 180) caption = caption.slice(0, 177).trimEnd() + '…';
+        if (caption.length < 12) return jsonResponse({ caption: null }, 200, {}, request);
+        ctx.waitUntil(env.COUNTERS.put(cacheK, caption, { expirationTtl: 2592000 }));
+        return jsonResponse({ caption }, 200, { 'Cache-Control': 'public, max-age=86400' }, request);
+      }
+
+      // AI "about this drop" album essay — a grounded 2-3 sentence read on the
+      // album's arc + what ties it together, from its name/tagline + track
+      // titles & vibes. Same Workers-AI + KV-cache + fail-soft pattern as
+      // /api/liner, lazily fetched per album card as it scrolls into view.
+      if (url.pathname === '/api/album-essay' && request.method === 'GET') {
+        const albumId = (url.searchParams.get('album') || '').trim();
+        if (!ALBUM_BY_ID.has(albumId)) return jsonResponse({ error: 'unknown_album' }, 404, {}, request);
+        const cacheK = `album-essay:${albumId}#v6`;
+        const cached = await env.COUNTERS.get(cacheK);
+        if (cached)
+          return jsonResponse(
+            { essay: cached, cached: true },
+            200,
+            { 'Cache-Control': 'public, max-age=86400' },
+            request
+          );
+        if (!env.AI) return jsonResponse({ essay: null }, 200, {}, request);
+        if (await rateLimitedCount(env.COUNTERS, ip, 'album-essay', 'minute', 20, 60))
+          return jsonResponse({ essay: null, throttled: true }, 200, {}, request);
+        const album = ALBUM_BY_ID.get(albumId)!;
+        const trackLines = album.trackIds
+          .map(id => TRACK_BY_ID.get(id))
+          .filter((t): t is NonNullable<typeof t> => Boolean(t))
+          .slice(0, 14)
+          .map(t => `${t.title} — ${t.vibe}`)
+          .join('\n');
+        const system =
+          "Write a short 'about this drop' essay for one of bZ's albums, drawing ONLY on the album name, tagline, and its track titles + vibes. Capture what makes THIS album distinct — lead with its SPECIFIC images, characters, places, or the real track progression (name actual tracks/images from the list). Voice: Newark hustle-gospel, Christian-gangster ethic — hard but holy, reverent. Do NOT fall back on generic music-essay scaffolding that fits any album — BANNED phrasings: 'weaves/weaving a narrative of …', 'is a testament to …', 'a narrative of struggle and redemption', 'Tracks unfold like a testament'. Abstract words (redemption, struggle, journey, testament) are backdrop, never the main content. Vary your opening — do NOT begin with 'X sets the tone'; open straight on the album's distinct hook. STRICT: 2-3 sentences, ~55 words max, zero drug references. NEVER invent people, names, dates, or facts — interpret the music, never a made-up backstory. Output ONLY the essay prose — never restate or echo these instructions. No preamble, no quotation marks, no markdown.";
+        const user = `Album: "${album.name}".\nTagline: ${album.tagline}.\nTracks:\n${trackLines}`;
+        // Generic essay scaffolding ("weaves a narrative of …", "is a testament
+        // to …") fit any album and dominated ~40-47% of drafts. Forbidden above +
+        // detected here; a frame-y draft is regenerated ONCE with a corrective.
+        const BANNED_FRAME = /\bweav(?:e|es|ing)\b[^.]{0,20}\bnarrative\b|\ba testament to\b/i;
+        // The prompt forbids quotes, but the model still quotes the album title
+        // mid-sentence — strip ALL double-quotes so no stray " leaks.
+        const cleanEssay = (r?: string) =>
+          (r || '')
+            .replace(/"/g, '')
+            .trim()
+            .replace(/^'+|'+$/g, '')
+            .trim();
+        const genEssay = async (sys: string, temp: number): Promise<string> => {
+          try {
+            const out = (await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+              messages: [
+                { role: 'system', content: sys },
+                { role: 'user', content: user }
+              ],
+              max_tokens: 200,
+              temperature: temp
+            })) as { response?: string };
+            return cleanEssay(out.response);
+          } catch {
+            return '';
+          }
+        };
+        let essay = await genEssay(system, 0.7);
+        if (essay && BANNED_FRAME.test(essay)) {
+          const retry = await genEssay(
+            system +
+              " Your previous draft used BANNED generic scaffolding — rewrite leading with the album's SPECIFIC images, characters, or named tracks; no abstract summary frames.",
+            0.85
+          );
+          if (retry.length >= 20 && !BANNED_FRAME.test(retry)) essay = retry;
+        }
+        // Safety net: if the model echoed the grounding instruction into the prose
+        // (70B occasionally does), suppress rather than serve the leak — the rephrased
+        // prompt above prevents it; this guarantees a leaked essay is never shown.
+        if (/\b(?:grounded only|drawing only on)\b/i.test(essay)) essay = '';
+        if (essay.length < 20) return jsonResponse({ essay: null }, 200, {}, request);
+        ctx.waitUntil(env.COUNTERS.put(cacheK, essay, { expirationTtl: 2592000 }));
+        return jsonResponse({ essay }, 200, { 'Cache-Control': 'public, max-age=86400' }, request);
+      }
+
+      // AI "more like this" — 3 grounded most-similar tracks for a given track
+      // (sound / mood / theme), ranked over the real catalog. Every returned id
+      // is re-validated against TRACK_BY_ID and must differ from the anchor —
+      // the AI ranks, the catalog is the source of truth. KV-cached, fail-soft.
+      if (url.pathname === '/api/similar' && request.method === 'GET') {
+        const trackId = (url.searchParams.get('track') || '').trim();
+        if (!VALID_TRACK_ID.test(trackId) || !TRACK_BY_ID.has(trackId))
+          return jsonResponse({ error: 'unknown_track' }, 404, {}, request);
+        const cacheK = `similar:${trackId}#v8`;
+        const cached = await env.COUNTERS.get(cacheK);
+        if (cached)
+          return jsonResponse(
+            { similar: JSON.parse(cached) as Array<{ id: string; why: string }>, cached: true },
+            200,
+            { 'Cache-Control': 'public, max-age=86400' },
+            request
+          );
+        if (!env.AI) return jsonResponse({ similar: [] }, 200, {}, request);
+        if (await rateLimitedCount(env.COUNTERS, ip, 'similar', 'minute', 15, 60))
+          return jsonResponse({ similar: [], throttled: true }, 200, {}, request);
+        const track = TRACK_BY_ID.get(trackId)!;
+        const trackAlbum = ALBUM_BY_ID.get(track.album);
+        // "More like this" should surface DIFFERENT songs — not 3 near-identical
+        // MIXES of the same track (which ALSO force the reasons to cluster, since
+        // there's nothing distinct to say). Collapse each base song to ONE
+        // representative (strip a trailing "(… Mix/Version/…)" suffix) and exclude
+        // every mix of the CURRENT song's base.
+        const baseTitle = (s: string): string =>
+          s
+            .toLowerCase()
+            .replace(
+              /\s*[([][^)\]]*\b(?:mix|remix|version|edit|instrumental|reprise|acoustic|live|demo|radio|extended|club|vip|flip|bootleg|rework|dub)\b[^)\]]*[)\]]\s*$/i,
+              ''
+            )
+            .replace(/\s+/g, ' ')
+            .trim();
+        const seenBase = new Set<string>([baseTitle(track.title)]);
+        const catalog = [...TRACK_BY_ID.values()]
+          .filter(t => {
+            if (t.id === trackId) return false;
+            const b = baseTitle(t.title);
+            if (seenBase.has(b)) return false; // collapse same-song mixes + dup base songs
+            seenBase.add(b);
+            return true;
+          })
+          .map(t => `${t.id} | ${t.title} | ${t.vibe} | ${t.wisdom ?? ''}`)
+          .join('\n');
+        const system =
+          "You are bZ's music matchmaker. Given the CURRENT track and the CATALOG (each line `id | title | vibe | wisdom`), pick the 5 BEST-matching tracks, best first. EVERY track here is gospel-rap, so the GENRE is NEVER a valid reason — do NOT say 'gospel trap', 'gospel-trap vibe', 'similar vibe', 'same sound', 'same genre', or 'epic gospel'. Instead name the CONCRETE thing they share: a specific image, a character or place, a scripture or spiritual theme, a story beat, or an emotional turn. A bare 'X theme' or 'Shared/Common/Identical X' label is ALSO forbidden — it merely restates that they match without naming anything concrete; give the SPECIFIC shared detail instead. GOOD reasons: 'Both feed strangers at the soup line', 'Checkpoint mercy on a cardboard sign', 'Noah builds before the flood'. BAD reasons: 'Shared awakening theme', 'escape theme', 'dragon-slaying theme', 'similar vibe', 'St. John's reference'. CRITICAL: every reason must be DIFFERENT from the others — never repeat a phrase; make each reason about what the current track shares with THAT candidate specifically, drawn from that candidate's OWN title + wisdom. Output ONLY lines formatted `id | reason` — the id copied EXACTLY from the catalog, the reason a SPECIFIC phrase (max ~10 words) naming that shared thing. No preamble, no markdown, no numbering, NEVER the current track, NEVER a track absent from the catalog. Christian-gangster ethic; zero drug references.";
+        const user = `CURRENT: "${track.title}" (${trackAlbum?.name ?? 'bZ'}) — vibe: ${track.vibe}; wisdom: ${track.wisdom}\n\nCATALOG:\n${catalog}`;
+        let similar: Array<{ id: string; why: string }> = [];
+        try {
+          const out = (await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+            messages: [
+              { role: 'system', content: system },
+              { role: 'user', content: user }
+            ],
+            max_tokens: 280,
+            temperature: 0.5
+          })) as { response?: string };
+          // A reason that's ENTIRELY a genre label, a bare "X theme" / "Shared X"
+          // restatement, or an "X reference" is meaningless — it says WHY they match
+          // without a concrete distinguisher (the #1 generic-prose tell). Anchored so
+          // a SPECIFIC reason that merely mentions a theme word survives; only bare
+          // labels die. Flagged picks are KEPT but re-reasoned from grounding below.
+          const nonReason =
+            /^(?:(?:epic|latin|hard|holy|dark|raw)\s+)?gospel[\s-]?trap\b.*$|^(?:same|similar|shared|common|identical)\s+(?:vibe|sound|genre|energy|theme|mood|message|feel|tone|spirit)\b.*$|\b(?:theme|reference|mention)$/i;
+          const seen = new Set<string>([trackId]);
+          const whySeen = new Set<string>();
+          // Strip punctuation AND filler words so semantically-identical reasons
+          // normalize the same — "Win through actions" and "Win through YOUR actions
+          // never through argument" both → "win through actions …" so the prefix test
+          // below catches them (the inserted "your" no longer breaks the match).
+          const STOP = new Set([
+            'the',
+            'a',
+            'an',
+            'to',
+            'of',
+            'your',
+            'my',
+            'our',
+            'their',
+            'his',
+            'her',
+            'and',
+            'or',
+            'in',
+            'on',
+            'at',
+            'for',
+            'with',
+            'is',
+            'are',
+            'be',
+            'that',
+            'this'
+          ]);
+          const normed = (w: string): string =>
+            w
+              .toLowerCase()
+              .replace(/[^a-z0-9 ]/g, ' ')
+              .split(/\s+/)
+              .filter(x => x && !STOP.has(x))
+              .join(' ');
+          // Dup if identical OR one normalized reason is a prefix of another (both
+          // Law 9, etc.) — collapse instead of shipping two restatements.
+          const isDupWhy = (w: string): boolean => {
+            const n = normed(w);
+            if (!n) return true;
+            for (const s of whySeen)
+              if (n === s || n.startsWith(s + ' ') || s.startsWith(n + ' ')) return true;
+            return false;
+          };
+          const dupes: Array<{ id: string; why: string }> = [];
+          for (const line of (out.response || '').split(/\r?\n+/)) {
+            const parts = line.split('|');
+            const rawId = parts[0];
+            if (parts.length < 2 || !rawId) continue;
+            const id = rawId.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim();
+            const why = parts.slice(1).join('|').trim().replace(/"/g, '');
+            if (!TRACK_BY_ID.has(id) || seen.has(id) || why.length < 3) continue;
+            seen.add(id);
+            // A bare genre/theme label OR a (near-)repeated reason isn't a
+            // distinguisher — KEEP the pick but re-reason it from the candidate's
+            // own grounding below, so the picks carry distinct, grounded reasons.
+            if (nonReason.test(why) || isDupWhy(why)) {
+              dupes.push({ id, why });
+              continue;
+            }
+            whySeen.add(normed(why));
+            similar.push({ id, why });
+            if (similar.length >= 3) break;
+          }
+          // Backfill from deferred duplicate-reason picks using the candidate's
+          // OWN vibe (genre words stripped) — per-track, so it's distinct + still
+          // grounded in real catalog data, never invented.
+          // Re-reason each flagged pick from its OWN grounding — wisdom (a concrete
+          // line) first, then vibe, genre stripped — keeping it only if DISTINCT from
+          // the others (prefix-aware). Better 2 distinct, grounded reasons than 3 with
+          // a near-duplicate or a bare label.
+          const ground = (s: string): string =>
+            s
+              .replace(/gospel[\s-]?trap|\b(?:trap|gospel)\b/gi, '')
+              .replace(/[^a-z0-9 ]/gi, ' ')
+              .replace(/\s+/g, ' ')
+              .trim()
+              .split(' ')
+              .slice(0, 7)
+              .join(' ');
+          for (const d of dupes) {
+            if (similar.length >= 3) break;
+            const cand = TRACK_BY_ID.get(d.id)!;
+            const fromWisdom = ground(cand.wisdom || '');
+            const fromVibe = ground(cand.vibe || '');
+            let why = '';
+            if (fromWisdom.length >= 4 && !nonReason.test(fromWisdom) && !isDupWhy(fromWisdom))
+              why = fromWisdom;
+            else if (fromVibe.length >= 4 && !nonReason.test(fromVibe) && !isDupWhy(fromVibe)) why = fromVibe;
+            else if (d.why.length >= 4 && !nonReason.test(d.why) && !isDupWhy(d.why)) why = d.why;
+            if (!why) continue;
+            whySeen.add(normed(why));
+            similar.push({ id: d.id, why });
+          }
+        } catch {
+          similar = [];
+        }
+        if (!similar.length) return jsonResponse({ similar: [] }, 200, {}, request);
+        ctx.waitUntil(env.COUNTERS.put(cacheK, JSON.stringify(similar), { expirationTtl: 2592000 }));
+        return jsonResponse({ similar }, 200, { 'Cache-Control': 'public, max-age=86400' }, request);
       }
 
       if (url.pathname === '/api/ai/chat' && request.method === 'POST') {
@@ -2408,14 +3656,47 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
         // Workers AI Llama 3.3 70B FP8-fast — free tier, 2-3× faster than
         // the bare alias which is retired on most accounts. Per model-routing
         // rule: always reach for the FP8 variant.
+        // Only REAL Workers AI models are accepted — the chat runs on env.AI
+        // (Llama), NEVER Claude/OpenAI. A bogus or "claude-*" body.model is
+        // ignored (not passed to env.AI.run, which would error + fall back to 8B
+        // while the UI still labelled it "Opus") so we never fake a model we
+        // don't have. Per ai-abundance: label the REAL model.
+        const CHAT_MODELS = new Set([
+          '@cf/meta/llama-3.1-8b-instruct-fp8',
+          '@cf/meta/llama-3.1-8b-instruct-fast',
+          '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
+        ]);
         const model =
-          body.model ||
+          (typeof body.model === 'string' && CHAT_MODELS.has(body.model) ? body.model : '') ||
           env.AI_MODEL ||
           (deep ? '@cf/meta/llama-3.3-70b-instruct-fp8-fast' : '@cf/meta/llama-3.1-8b-instruct-fp8');
-        const systemText =
+        // Ground the DJ in the REAL catalog so it recommends + discusses actual
+        // bZ songs/albums instead of hallucinating titles (it was inventing a
+        // non-existent "Gold") or ignoring the album the user asked about.
+        // Album-grouped + compact; cheap inference makes the extra context free.
+        const chatCatalog = [...ALBUM_BY_ID.values()]
+          .map(a => {
+            const titles = a.trackIds
+              .map(id => TRACK_BY_ID.get(id)?.title)
+              .filter(Boolean)
+              .join(', ');
+            return `• ${a.name} — ${a.tagline}: ${titles}`;
+          })
+          .join('\n');
+        // GROUNDING is ALWAYS appended. The client ALWAYS sends `body.system`
+        // (persona + live context — NO catalog), so putting the catalog only in the
+        // no-system fallback left the DJ UNGROUNDED in practice: it hallucinated a
+        // non-existent "Spiritual Warfare". Append the real catalog to WHATEVER base
+        // system we use so the model can only recommend/discuss real bZ tracks.
+        const baseSystem =
           typeof body.system === 'string'
             ? body.system.slice(0, 4000)
-            : "You are bZ's in-app DJ — concise, warm, brand-aware. Speak in the voice of music.megabyte.space: sharp, punchy, Christian-gangster ethic, hustle-gospel, hard but holy. Reference the album Panda Desiiignare and the artist bZ when relevant. Use markdown sparingly. Default to 2-3 sentences unless the user asks for more. Never recommend or mention drugs. Stay reverent around family names.";
+            : "You are bZ's in-app DJ — concise, warm, brand-aware. Speak in the voice of bz.rocks: sharp, punchy, Christian-gangster ethic, hustle-gospel, hard but holy. Use markdown sparingly. Default to 2-3 sentences unless the user asks for more. Never recommend or mention drugs. Stay reverent around family names.";
+        const systemText = `${baseSystem}
+
+GROUNDING — below is bZ's COMPLETE real catalog (every album + its songs). Recommend and discuss ONLY albums and songs in this list; NEVER invent a title, album, lyric, or fact that is not here. When the user asks about a specific album or song, answer about THAT one using its real name + details.
+
+${chatCatalog}`;
 
         // ── Deep mode: web research pre-step ────────────────────────────
         // For deep queries we hit Cloudflare's Browser Rendering REST API
@@ -2490,15 +3771,30 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
             throw lastErr;
           };
           let aiResponse: ReadableStream<Uint8Array> | { response: string };
+          // Track the model ACTUALLY used so the response echoes the truth even
+          // when the primary errors and we fall back to 8B (never mislabel).
+          let usedModel = model;
           try {
             aiResponse = await runWithRetry(model);
           } catch (primaryErr) {
-            // Fall back to the smaller, faster, more-available 8B model
-            if (model !== '@cf/meta/llama-3.1-8b-instruct-fp8') {
-              aiResponse = await runWithRetry('@cf/meta/llama-3.1-8b-instruct-fp8');
-            } else {
-              throw primaryErr;
+            // Fall back across active 8B/70B Workers AI models (handles Nov 20, 2026 @cf/meta/llama-3.1-8b-instruct-fp8 retirement)
+            const fallbackCandidates = [
+              '@cf/meta/llama-3.1-8b-instruct-fast',
+              '@cf/meta/llama-3.1-8b-instruct-fp8',
+              '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
+            ].filter(candidate => candidate !== model);
+            let recovered: ReadableStream<Uint8Array> | { response: string } | undefined;
+            for (const candidate of fallbackCandidates) {
+              try {
+                recovered = await runWithRetry(candidate);
+                usedModel = candidate;
+                break;
+              } catch {
+                /* try next fallback */
+              }
             }
+            if (!recovered) throw primaryErr;
+            aiResponse = recovered;
           }
 
           if (stream && aiResponse instanceof ReadableStream) {
@@ -2551,7 +3847,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
 
           // Non-streaming response
           const text = (aiResponse as { response: string }).response || '';
-          return jsonResponse({ text, model, deep });
+          return jsonResponse({ text, model: usedModel, deep });
         } catch (err) {
           return jsonResponse(
             {
@@ -2624,7 +3920,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
           'metadata[cart]': JSON.stringify(
             items.map(it => ({ s: it.slug, v: it.sync_variant_id, q: it.quantity, p: it.price, sz: it.size }))
           ),
-          'metadata[source]': 'music.megabyte.space'
+          'metadata[source]': 'bz.rocks'
         };
         items.forEach((it, i) => {
           stripeFields[`line_items[${i}][price_data][currency]`] = 'usd';
@@ -2711,11 +4007,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
                   subject: expired
                     ? 'Your FREE SATAN cart is still here'
                     : "Your FREE SATAN payment didn't go through",
-                  html: `<div style="font-family:system-ui;max-width:560px;margin:0 auto;padding:24px;color:#060610">
-                <h1 style="color:#00E5FF;margin:0 0 8px">${expired ? 'Cart still warm' : "Payment didn't complete"}</h1>
-                <p>${expired ? 'Your checkout expired before payment was confirmed.' : "Your payment didn't go through."} No charge was made — pick up where you left off:</p>
-                <p><a href="https://music.megabyte.space/merch" style="color:#00E5FF">Return to the FREE SATAN suite →</a></p>
-                <p>—bZ</p></div>`
+                  html: cartRecoveryEmail({ expired })
                 })
               }).then(r => (r.ok ? null : r.text().then(t => console.warn('fail-email', t.slice(0, 200)))))
             );
@@ -2814,11 +4106,16 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
           { expirationTtl: 60 * 60 * 24 * 90 }
         );
 
-        // Fire-and-forget receipt email via Resend
+        // Fire-and-forget receipt email via Resend (gorgeous template in ./emails)
         if (env.RESEND_API_KEY && recipient.email) {
-          const itemsHtml = cart
-            .map(c => `<li>${c.q} × ${c.s} (${c.sz}) — $${(c.p * c.q).toFixed(2)}</li>`)
-            .join('');
+          const html = orderReceivedEmail({
+            items: cart.map(c => ({ desc: `${c.s} (${c.sz})`, qty: c.q, total: c.p * c.q })),
+            subtotal: session.amount_subtotal / 100,
+            shipping: (session.amount_total - session.amount_subtotal) / 100,
+            total: session.amount_total / 100,
+            orderId: pfOrderId,
+            sessionTail: session.id.slice(-12)
+          });
           ctx.waitUntil(
             fetch('https://api.resend.com/emails', {
               method: 'POST',
@@ -2827,14 +4124,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
                 from: 'bZ Music <hey@megabyte.space>',
                 to: recipient.email,
                 subject: 'FREE SATAN order received',
-                html: `<div style="font-family:system-ui;max-width:560px;margin:0 auto;padding:24px;color:#060610">
-                <h1 style="color:#00E5FF;margin:0 0 8px">Order received</h1>
-                <p>Printful is making this for you now. Tracking arrives in 2-3 business days when it ships.</p>
-                <ul>${itemsHtml}</ul>
-                <p style="color:#666;font-size:0.85rem">Order ID: ${pfOrderId} · Stripe session ${session.id.slice(-12)}</p>
-                <p>Questions? Just reply.</p>
-                <p>—bZ<br/><a href="https://music.megabyte.space" style="color:#00E5FF">music.megabyte.space</a></p>
-              </div>`
+                html
               })
             }).then(r =>
               r.ok ? null : r.text().then(t => console.warn('receipt email failed', t.slice(0, 200)))
@@ -2854,7 +4144,13 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
                 from: 'bZ Music <hey@megabyte.space>',
                 to: 'hey@megabyte.space',
                 subject: `💸 New merch order — $${(session.amount_total / 100).toFixed(2)}`,
-                html: `<p>${cart.length} item(s) · ${recipient.email || 'no email'} · Printful #${pfOrderId} · Stripe ${session.id.slice(-12)}</p>`
+                html: adminSaleEmail({
+                  itemCount: cart.length,
+                  email: recipient.email || 'no email',
+                  orderId: pfOrderId,
+                  sessionTail: session.id.slice(-12),
+                  total: session.amount_total / 100
+                })
               })
             }).catch(() => {})
           );
@@ -2871,13 +4167,8 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
       const cacheKey = new Request(`${url.origin}/stats#v1`, { method: 'GET' });
       const hit = await edge.match(cacheKey);
       if (hit) return hit;
-      const html = await renderStatsPage(env, url.origin);
-      const resp = new Response(html, {
-        headers: {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'public, max-age=300, must-revalidate'
-        }
-      });
+      const html = await renderStatsPage(env, url.origin, ctx);
+      const resp = htmlResponse(html, 'public, max-age=300, must-revalidate');
       ctx.waitUntil(edge.put(cacheKey, resp.clone()));
       return resp;
     }
@@ -2887,9 +4178,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
       const trackId = url.pathname.slice('/clip/'.length).replace(/\/$/, '');
       if (!VALID_TRACK_ID.test(trackId) || !TRACK_BY_ID.has(trackId))
         return new Response('Not found', { status: 404 });
-      return new Response(renderClipPage(trackId, url.origin), {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
-      });
+      return htmlResponse(renderClipPage(trackId, url.origin), 'public, max-age=3600');
     }
 
     // ── Per-track press one-pager (outside /api guard) ───────────
@@ -2900,9 +4189,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
       // tracks get a kit.
       if (!VALID_TRACK_ID.test(trackId) || !TRACK_BY_ID.has(trackId))
         return new Response('Not found', { status: 404 });
-      return new Response(renderPressPage(trackId, url.origin), {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' }
-      });
+      return htmlResponse(renderPressPage(trackId, url.origin), 'public, max-age=600');
     }
 
     // ── Cinematic music-video watch page (outside /api guard) ────
@@ -2911,9 +4198,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
       const track = VALID_TRACK_ID.test(trackId) ? TRACK_BY_ID.get(trackId) : undefined;
       // Only tracks that actually have a film get a watch page — everything else 404s.
       if (!track || !track.video) return new Response('Not found', { status: 404 });
-      return new Response(renderWatchPage(trackId, url.origin), {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' }
-      });
+      return htmlResponse(renderWatchPage(trackId, url.origin), 'public, max-age=600');
     }
 
     // Full-fidelity Suno media (WAV / stems-MIDI zip / lyric video) served from
@@ -2929,9 +4214,27 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
         'Timing-Allow-Origin': '*'
       };
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: mediaCors });
-      if (!env.MEDIA) return new Response('media store unavailable', { status: 503, headers: mediaCors });
       const key = decodeURIComponent(url.pathname.slice('/media/'.length));
       if (!key || key.includes('..')) return new Response('bad key', { status: 400, headers: mediaCors });
+      // Static-asset fallback: during the R2 outage (binding commented out so
+      // env.MEDIA is undefined) — OR whenever R2 simply lacks the object — serve
+      // a file shipped under public/media/<key> via the ASSETS binding. ASSETS
+      // honors HTTP Range (seeking) + content-type natively; we re-stamp CORS +
+      // a long immutable cache. Only 503/404 when BOTH R2 and the asset miss.
+      const assetFallback = async (): Promise<Response | null> => {
+        if (!env.ASSETS) return null;
+        const res = await env.ASSETS.fetch(new Request(new URL(`/media/${key}`, url.origin), request));
+        if (!res.ok && res.status !== 206) return null; // 404 etc. → let caller decide
+        const headers = new Headers(res.headers);
+        for (const [k, v] of Object.entries(mediaCors)) headers.set(k, v);
+        if (!headers.has('Accept-Ranges')) headers.set('Accept-Ranges', 'bytes');
+        headers.set('Cache-Control', 'public, max-age=2592000, immutable');
+        return new Response(res.body, { status: res.status, headers });
+      };
+      if (!env.MEDIA) {
+        const fb = await assetFallback();
+        return fb ?? new Response('media store unavailable', { status: 503, headers: mediaCors });
+      }
       const rangeMatch = request.headers.get('Range')?.match(/^bytes=(\d*)-(\d*)$/);
       let range: R2Range | undefined;
       if (rangeMatch) {
@@ -2945,7 +4248,10 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
               : undefined;
       }
       const obj = range ? await env.MEDIA.get(key, { range }) : await env.MEDIA.get(key);
-      if (!obj) return new Response('not found', { status: 404, headers: mediaCors });
+      if (!obj) {
+        const fb = await assetFallback();
+        return fb ?? new Response('not found', { status: 404, headers: mediaCors });
+      }
       const headers = new Headers(mediaCors);
       obj.writeHttpMetadata(headers);
       headers.set('etag', obj.httpEtag);
@@ -3188,7 +4494,15 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
       // Telemetry config injection — fires for every HTML response so
       // observability.ts has the PostHog key + Sentry endpoint marker even
       // on routes without a seoMatch (404, /share-target, /spotify/callback).
-      const telemetry = new TelemetryRewriter(env);
+      // Authoritative soft-404 determination (mirrors the status + noindex
+      // below) — injected as window.__IS_404 so the SPA renders its own 404 UI
+      // instead of silently showing the homepage on a mistyped/retired URL.
+      const is404 =
+        !seoMatch &&
+        !/\.[a-z0-9]+$/i.test(url.pathname) &&
+        !isEmbedRoute &&
+        !isKnownNonSeoHtmlRoute(url.pathname);
+      const telemetry = new TelemetryRewriter(env, is404);
       if (seoMatch) {
         const rewritten = new HTMLRewriter()
           .on('title', new MetaRewriter(seoMatch))
@@ -3209,8 +4523,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, ur
       // the SPA can render its own 404 UI) but with a 404 status + noindex so
       // crawlers don't accrue soft-404s. Embed routes are excluded (they serve
       // embed.html with no seoMatch by design).
-      const looksLikeAsset = /\.[a-z0-9]+$/i.test(url.pathname);
-      const isUnknownRoute = !looksLikeAsset && !isEmbedRoute && !isKnownNonSeoHtmlRoute(url.pathname);
+      const isUnknownRoute = is404;
       let telemetryOnlyRewriter = new HTMLRewriter().on('head', telemetry);
       if (isUnknownRoute) {
         telemetryOnlyRewriter = telemetryOnlyRewriter.on('meta[name="robots"]', new RobotsNoindexRewriter());

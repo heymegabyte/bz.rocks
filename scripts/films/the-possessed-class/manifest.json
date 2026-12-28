@@ -1,0 +1,1951 @@
+{
+  "id": "the-possessed-class",
+  "createdAtIso": "2026-12-03T00:00:00Z",
+  "brief": {
+    "concept": "A drop-dead-gorgeous woman dances artistically through an ever-shifting funhouse of mirrors — six movements of color and reflection, rotating photography, mirror-dominated, for the full song.",
+    "durationSec": 301,
+    "aspectRatio": "2.39:1",
+    "mood": "sensual, hypnotic, gorgeous; six color movements through infinite mirrors",
+    "format": "music-video",
+    "song": {
+      "title": "The Possessed Class",
+      "bpm": 140,
+      "lyrics": "What if this? What if that? They called us the possessed class."
+    }
+  },
+  "logline": "A breathtaking woman dances through six movements of an infinite mirror funhouse while the camera orbits and her reflections multiply.",
+  "synopsis": "Thirty shots of one gorgeous dancer moving through six mirror worlds — cool awakening, warm reflections, cracked glass, kaleidoscope, neon grid, golden finale — beat-cut to the full track, rotating photography throughout, mirrors dominating every frame.",
+  "characters": [
+    {
+      "id": "dancer",
+      "name": "The Dancer",
+      "description": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin",
+      "state": {},
+      "externalGoal": "to dance freely through the hall of mirrors",
+      "internalNeed": "to find her true self among infinite reflections",
+      "contradiction": "the mirrors multiply her endlessly",
+      "voice": "moves instead of speaks",
+      "vulnerabilities": [
+        "losing herself in the reflections"
+      ],
+      "blindSpots": [],
+      "relationships": {}
+    }
+  ],
+  "locations": [
+    {
+      "id": "mirror-hall",
+      "name": "The Mirror Funhouse",
+      "description": "An ever-shifting funhouse of mirrors — infinite halls, cracked glass, kaleidoscope domes, neon grids, golden tunnels.",
+      "state": {}
+    }
+  ],
+  "props": [],
+  "wardrobe": [
+    {
+      "id": "cream-gown",
+      "name": "Cream Silk Gown",
+      "description": "A flowing cream silk gown, elegant and sensual.",
+      "state": {}
+    }
+  ],
+  "setupPayoffs": [],
+  "emotionalTrajectory": [
+    "dormant stillness",
+    "awakening",
+    "flowing grace",
+    "intensity",
+    "hypnotic bloom",
+    "soaring energy",
+    "ecstatic triumph"
+  ],
+  "scenes": [
+    {
+      "id": "s0",
+      "index": 0,
+      "title": "Cool Awakening",
+      "narrativePurpose": "The dance's Cool Awakening movement — an infinite funhouse hall of mirrors receding to infinity in cold teal-blue light with soft rim.",
+      "protagonist": "dancer",
+      "objective": "the dancer expresses the Cool Awakening movement through the mirrors",
+      "opposition": "the infinite reflections threaten to overwhelm the real her",
+      "visibleActions": [
+        {
+          "subject": "dancer",
+          "action": "dances through an infinite funhouse hall of mirrors receding to infinity",
+          "subtext": "claiming the mirror world"
+        },
+        {
+          "subject": "dancer",
+          "action": "moves into the waking of the dance",
+          "subtext": "the dance escalates"
+        }
+      ],
+      "decision": "she gives herself fully to the movement",
+      "change": "the dance moves from still to waking",
+      "consequence": "the energy carries into the next movement",
+      "audienceLearns": "she is the living center of an infinite funhouse hall of mirrors receding to infinity",
+      "emotionalStateStart": "dormant stillness",
+      "emotionalStateEnd": "awakening",
+      "startState": {
+        "phase": "still"
+      },
+      "endState": {
+        "phase": "waking"
+      },
+      "justifiedStateChanges": [],
+      "causedByPreviousVia": null,
+      "setupPayoffRefs": [],
+      "durationSec": 30
+    },
+    {
+      "id": "s1",
+      "index": 1,
+      "title": "Warm Reflections",
+      "narrativePurpose": "The dance's Warm Reflections movement — a curved room of floor-to-ceiling mirrors in warm amber light and golden rim.",
+      "protagonist": "dancer",
+      "objective": "the dancer expresses the Warm Reflections movement through the mirrors",
+      "opposition": "the infinite reflections threaten to overwhelm the real her",
+      "visibleActions": [
+        {
+          "subject": "dancer",
+          "action": "dances through a curved room of floor-to-ceiling mirrors",
+          "subtext": "claiming the mirror world"
+        },
+        {
+          "subject": "dancer",
+          "action": "moves into the flowing of the dance",
+          "subtext": "the dance escalates"
+        }
+      ],
+      "decision": "she gives herself fully to the movement",
+      "change": "the dance moves from waking to flowing",
+      "consequence": "the energy carries into the next movement",
+      "audienceLearns": "she is the living center of a curved room of floor-to-ceiling mirrors",
+      "emotionalStateStart": "awakening",
+      "emotionalStateEnd": "flowing grace",
+      "startState": {
+        "phase": "waking"
+      },
+      "endState": {
+        "phase": "flowing"
+      },
+      "justifiedStateChanges": [],
+      "causedByPreviousVia": "therefore",
+      "setupPayoffRefs": [],
+      "durationSec": 30
+    },
+    {
+      "id": "s2",
+      "index": 2,
+      "title": "Cracked Glass",
+      "narrativePurpose": "The dance's Cracked Glass movement — a hall of cracked and shard-broken mirrors fracturing her reflection in cold blue light with a scarlet accent.",
+      "protagonist": "dancer",
+      "objective": "the dancer expresses the Cracked Glass movement through the mirrors",
+      "opposition": "the infinite reflections threaten to overwhelm the real her",
+      "visibleActions": [
+        {
+          "subject": "dancer",
+          "action": "dances through a hall of cracked and shard-broken mirrors fracturing her reflection",
+          "subtext": "claiming the mirror world"
+        },
+        {
+          "subject": "dancer",
+          "action": "moves into the fracturing of the dance",
+          "subtext": "the dance escalates"
+        }
+      ],
+      "decision": "she gives herself fully to the movement",
+      "change": "the dance moves from flowing to fracturing",
+      "consequence": "the energy carries into the next movement",
+      "audienceLearns": "she is the living center of a hall of cracked and shard-broken mirrors fracturing her reflection",
+      "emotionalStateStart": "flowing grace",
+      "emotionalStateEnd": "intensity",
+      "startState": {
+        "phase": "flowing"
+      },
+      "endState": {
+        "phase": "fracturing"
+      },
+      "justifiedStateChanges": [],
+      "causedByPreviousVia": "therefore",
+      "setupPayoffRefs": [],
+      "durationSec": 30
+    },
+    {
+      "id": "s3",
+      "index": 3,
+      "title": "Kaleidoscope",
+      "narrativePurpose": "The dance's Kaleidoscope movement — a kaleidoscopic dome of mirrors multiplying her in perfect symmetry in jewel-tone magenta and violet light.",
+      "protagonist": "dancer",
+      "objective": "the dancer expresses the Kaleidoscope movement through the mirrors",
+      "opposition": "the infinite reflections threaten to overwhelm the real her",
+      "visibleActions": [
+        {
+          "subject": "dancer",
+          "action": "dances through a kaleidoscopic dome of mirrors multiplying her in perfect symmetry",
+          "subtext": "claiming the mirror world"
+        },
+        {
+          "subject": "dancer",
+          "action": "moves into the blooming of the dance",
+          "subtext": "the dance escalates"
+        }
+      ],
+      "decision": "she gives herself fully to the movement",
+      "change": "the dance moves from fracturing to blooming",
+      "consequence": "the energy carries into the next movement",
+      "audienceLearns": "she is the living center of a kaleidoscopic dome of mirrors multiplying her in perfect symmetry",
+      "emotionalStateStart": "intensity",
+      "emotionalStateEnd": "hypnotic bloom",
+      "startState": {
+        "phase": "fracturing"
+      },
+      "endState": {
+        "phase": "blooming"
+      },
+      "justifiedStateChanges": [],
+      "causedByPreviousVia": "therefore",
+      "setupPayoffRefs": [],
+      "durationSec": 30
+    },
+    {
+      "id": "s4",
+      "index": 4,
+      "title": "Neon Grid",
+      "narrativePurpose": "The dance's Neon Grid movement — a grid of neon-edged mirror panels reflecting her endlessly in electric cyan and green neon light.",
+      "protagonist": "dancer",
+      "objective": "the dancer expresses the Neon Grid movement through the mirrors",
+      "opposition": "the infinite reflections threaten to overwhelm the real her",
+      "visibleActions": [
+        {
+          "subject": "dancer",
+          "action": "dances through a grid of neon-edged mirror panels reflecting her endlessly",
+          "subtext": "claiming the mirror world"
+        },
+        {
+          "subject": "dancer",
+          "action": "moves into the soaring of the dance",
+          "subtext": "the dance escalates"
+        }
+      ],
+      "decision": "she gives herself fully to the movement",
+      "change": "the dance moves from blooming to soaring",
+      "consequence": "the energy carries into the next movement",
+      "audienceLearns": "she is the living center of a grid of neon-edged mirror panels reflecting her endlessly",
+      "emotionalStateStart": "hypnotic bloom",
+      "emotionalStateEnd": "soaring energy",
+      "startState": {
+        "phase": "blooming"
+      },
+      "endState": {
+        "phase": "soaring"
+      },
+      "justifiedStateChanges": [],
+      "causedByPreviousVia": "therefore",
+      "setupPayoffRefs": [],
+      "durationSec": 30
+    },
+    {
+      "id": "s5",
+      "index": 5,
+      "title": "Golden Finale",
+      "narrativePurpose": "The dance's Golden Finale movement — an endless tunnel of mirrors spiraling hundreds of reflections around her in radiant golden light.",
+      "protagonist": "dancer",
+      "objective": "the dancer expresses the Golden Finale movement through the mirrors",
+      "opposition": "the infinite reflections threaten to overwhelm the real her",
+      "visibleActions": [
+        {
+          "subject": "dancer",
+          "action": "dances through an endless tunnel of mirrors spiraling hundreds of reflections around her",
+          "subtext": "claiming the mirror world"
+        },
+        {
+          "subject": "dancer",
+          "action": "moves into the triumphant of the dance",
+          "subtext": "the dance escalates"
+        }
+      ],
+      "decision": "she gives herself fully to the movement",
+      "change": "the dance moves from soaring to triumphant",
+      "consequence": "the energy carries into the next movement",
+      "audienceLearns": "she is the living center of an endless tunnel of mirrors spiraling hundreds of reflections around her",
+      "emotionalStateStart": "soaring energy",
+      "emotionalStateEnd": "ecstatic triumph",
+      "startState": {
+        "phase": "soaring"
+      },
+      "endState": {
+        "phase": "triumphant"
+      },
+      "justifiedStateChanges": [],
+      "causedByPreviousVia": "therefore",
+      "setupPayoffRefs": [],
+      "durationSec": 30
+    }
+  ],
+  "shots": [
+    {
+      "id": "p00",
+      "sceneId": "s0",
+      "index": 0,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "an infinite funhouse hall of mirrors receding to infinity, cold teal-blue light with soft rim",
+      "action": "she rises into a slow graceful arabesque",
+      "cameraFraming": "wide",
+      "cameraMovement": "orbit",
+      "lensIntention": "anamorphic",
+      "lighting": "cold teal-blue light with soft rim",
+      "emotionalIntention": "awakening",
+      "temporalProgression": "rises into a slow graceful arabesque as the camera slowly orbits around her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=still",
+      "endStateRef": "phase=waking",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin rises into a slow graceful arabesque, an infinite funhouse hall of mirrors receding to infinity, cold teal-blue light with soft rim, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin rises into a slow graceful arabesque inside an infinite funhouse hall of mirrors receding to infinity; the camera slowly orbits around her. cold teal-blue light with soft rim, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p01",
+      "sceneId": "s0",
+      "index": 1,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "an infinite funhouse hall of mirrors receding to infinity, cold teal-blue light with soft rim",
+      "action": "she spins elegantly with her gown sweeping through the air",
+      "cameraFraming": "medium",
+      "cameraMovement": "push-in",
+      "lensIntention": "anamorphic",
+      "lighting": "cold teal-blue light with soft rim",
+      "emotionalIntention": "awakening",
+      "temporalProgression": "spins elegantly with her gown sweeping through the air as a smooth push-in toward her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=still",
+      "endStateRef": "phase=waking",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin spins elegantly with her gown sweeping through the air, an infinite funhouse hall of mirrors receding to infinity, cold teal-blue light with soft rim, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin spins elegantly with her gown sweeping through the air inside an infinite funhouse hall of mirrors receding to infinity; a smooth push-in toward her. cold teal-blue light with soft rim, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p02",
+      "sceneId": "s0",
+      "index": 2,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "an infinite funhouse hall of mirrors receding to infinity, cold teal-blue light with soft rim",
+      "action": "she extends one arm toward her own reflection",
+      "cameraFraming": "wide",
+      "cameraMovement": "pullback",
+      "lensIntention": "anamorphic",
+      "lighting": "cold teal-blue light with soft rim",
+      "emotionalIntention": "awakening",
+      "temporalProgression": "extends one arm toward her own reflection as a slow pullback revealing the mirrors",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=still",
+      "endStateRef": "phase=waking",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin extends one arm toward her own reflection, an infinite funhouse hall of mirrors receding to infinity, cold teal-blue light with soft rim, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin extends one arm toward her own reflection inside an infinite funhouse hall of mirrors receding to infinity; a slow pullback revealing the mirrors. cold teal-blue light with soft rim, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p03",
+      "sceneId": "s0",
+      "index": 3,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "an infinite funhouse hall of mirrors receding to infinity, cold teal-blue light with soft rim",
+      "action": "she flows through a low sensual floor movement",
+      "cameraFraming": "medium",
+      "cameraMovement": "crane",
+      "lensIntention": "anamorphic",
+      "lighting": "cold teal-blue light with soft rim",
+      "emotionalIntention": "awakening",
+      "temporalProgression": "flows through a low sensual floor movement as the camera cranes up and rotates",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=still",
+      "endStateRef": "phase=waking",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin flows through a low sensual floor movement, an infinite funhouse hall of mirrors receding to infinity, cold teal-blue light with soft rim, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin flows through a low sensual floor movement inside an infinite funhouse hall of mirrors receding to infinity; the camera cranes up and rotates. cold teal-blue light with soft rim, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p04",
+      "sceneId": "s0",
+      "index": 4,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "an infinite funhouse hall of mirrors receding to infinity, cold teal-blue light with soft rim",
+      "action": "she arches into a graceful backbend",
+      "cameraFraming": "wide",
+      "cameraMovement": "tracking",
+      "lensIntention": "anamorphic",
+      "lighting": "cold teal-blue light with soft rim",
+      "emotionalIntention": "awakening",
+      "temporalProgression": "arches into a graceful backbend as a tracking move gliding past the mirrors",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=still",
+      "endStateRef": "phase=waking",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin arches into a graceful backbend, an infinite funhouse hall of mirrors receding to infinity, cold teal-blue light with soft rim, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin arches into a graceful backbend inside an infinite funhouse hall of mirrors receding to infinity; a tracking move gliding past the mirrors. cold teal-blue light with soft rim, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p05",
+      "sceneId": "s1",
+      "index": 0,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a curved room of floor-to-ceiling mirrors, warm amber light and golden rim",
+      "action": "she walks gracefully between the mirrors trailing silk",
+      "cameraFraming": "wide",
+      "cameraMovement": "orbit",
+      "lensIntention": "anamorphic",
+      "lighting": "warm amber light and golden rim",
+      "emotionalIntention": "flowing grace",
+      "temporalProgression": "walks gracefully between the mirrors trailing silk as the camera spins with her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=waking",
+      "endStateRef": "phase=flowing",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin walks gracefully between the mirrors trailing silk, a curved room of floor-to-ceiling mirrors, warm amber light and golden rim, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin walks gracefully between the mirrors trailing silk inside a curved room of floor-to-ceiling mirrors; the camera spins with her. warm amber light and golden rim, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p06",
+      "sceneId": "s1",
+      "index": 1,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a curved room of floor-to-ceiling mirrors, warm amber light and golden rim",
+      "action": "she sweeps both arms upward in a triumphant pose",
+      "cameraFraming": "medium",
+      "cameraMovement": "orbit",
+      "lensIntention": "anamorphic",
+      "lighting": "warm amber light and golden rim",
+      "emotionalIntention": "flowing grace",
+      "temporalProgression": "sweeps both arms upward in a triumphant pose as a low-angle orbit",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=waking",
+      "endStateRef": "phase=flowing",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin sweeps both arms upward in a triumphant pose, a curved room of floor-to-ceiling mirrors, warm amber light and golden rim, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin sweeps both arms upward in a triumphant pose inside a curved room of floor-to-ceiling mirrors; a low-angle orbit. warm amber light and golden rim, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p07",
+      "sceneId": "s1",
+      "index": 2,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a curved room of floor-to-ceiling mirrors, warm amber light and golden rim",
+      "action": "she turns sharply, hair and fabric whirling",
+      "cameraFraming": "wide",
+      "cameraMovement": "orbit",
+      "lensIntention": "anamorphic",
+      "lighting": "warm amber light and golden rim",
+      "emotionalIntention": "flowing grace",
+      "temporalProgression": "turns sharply, hair and fabric whirling as the camera slowly orbits around her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=waking",
+      "endStateRef": "phase=flowing",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin turns sharply, hair and fabric whirling, a curved room of floor-to-ceiling mirrors, warm amber light and golden rim, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin turns sharply, hair and fabric whirling inside a curved room of floor-to-ceiling mirrors; the camera slowly orbits around her. warm amber light and golden rim, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p08",
+      "sceneId": "s1",
+      "index": 3,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a curved room of floor-to-ceiling mirrors, warm amber light and golden rim",
+      "action": "she kneels and reaches upward",
+      "cameraFraming": "medium",
+      "cameraMovement": "push-in",
+      "lensIntention": "anamorphic",
+      "lighting": "warm amber light and golden rim",
+      "emotionalIntention": "flowing grace",
+      "temporalProgression": "kneels and reaches upward as a smooth push-in toward her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=waking",
+      "endStateRef": "phase=flowing",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin kneels and reaches upward, a curved room of floor-to-ceiling mirrors, warm amber light and golden rim, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin kneels and reaches upward inside a curved room of floor-to-ceiling mirrors; a smooth push-in toward her. warm amber light and golden rim, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p09",
+      "sceneId": "s1",
+      "index": 4,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a curved room of floor-to-ceiling mirrors, warm amber light and golden rim",
+      "action": "she twirls, her gown blooming outward",
+      "cameraFraming": "wide",
+      "cameraMovement": "pullback",
+      "lensIntention": "anamorphic",
+      "lighting": "warm amber light and golden rim",
+      "emotionalIntention": "flowing grace",
+      "temporalProgression": "twirls, her gown blooming outward as a slow pullback revealing the mirrors",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=waking",
+      "endStateRef": "phase=flowing",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin twirls, her gown blooming outward, a curved room of floor-to-ceiling mirrors, warm amber light and golden rim, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin twirls, her gown blooming outward inside a curved room of floor-to-ceiling mirrors; a slow pullback revealing the mirrors. warm amber light and golden rim, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p10",
+      "sceneId": "s2",
+      "index": 0,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a hall of cracked and shard-broken mirrors fracturing her reflection, cold blue light with a scarlet accent",
+      "action": "she rises into a slow graceful arabesque",
+      "cameraFraming": "wide",
+      "cameraMovement": "crane",
+      "lensIntention": "anamorphic",
+      "lighting": "cold blue light with a scarlet accent",
+      "emotionalIntention": "intensity",
+      "temporalProgression": "rises into a slow graceful arabesque as the camera cranes up and rotates",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=flowing",
+      "endStateRef": "phase=fracturing",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin rises into a slow graceful arabesque, a hall of cracked and shard-broken mirrors fracturing her reflection, cold blue light with a scarlet accent, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin rises into a slow graceful arabesque inside a hall of cracked and shard-broken mirrors fracturing her reflection; the camera cranes up and rotates. cold blue light with a scarlet accent, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p11",
+      "sceneId": "s2",
+      "index": 1,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a hall of cracked and shard-broken mirrors fracturing her reflection, cold blue light with a scarlet accent",
+      "action": "she spins elegantly with her gown sweeping through the air",
+      "cameraFraming": "medium",
+      "cameraMovement": "tracking",
+      "lensIntention": "anamorphic",
+      "lighting": "cold blue light with a scarlet accent",
+      "emotionalIntention": "intensity",
+      "temporalProgression": "spins elegantly with her gown sweeping through the air as a tracking move gliding past the mirrors",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=flowing",
+      "endStateRef": "phase=fracturing",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin spins elegantly with her gown sweeping through the air, a hall of cracked and shard-broken mirrors fracturing her reflection, cold blue light with a scarlet accent, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin spins elegantly with her gown sweeping through the air inside a hall of cracked and shard-broken mirrors fracturing her reflection; a tracking move gliding past the mirrors. cold blue light with a scarlet accent, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p12",
+      "sceneId": "s2",
+      "index": 2,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a hall of cracked and shard-broken mirrors fracturing her reflection, cold blue light with a scarlet accent",
+      "action": "she extends one arm toward her own reflection",
+      "cameraFraming": "wide",
+      "cameraMovement": "orbit",
+      "lensIntention": "anamorphic",
+      "lighting": "cold blue light with a scarlet accent",
+      "emotionalIntention": "intensity",
+      "temporalProgression": "extends one arm toward her own reflection as the camera spins with her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=flowing",
+      "endStateRef": "phase=fracturing",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin extends one arm toward her own reflection, a hall of cracked and shard-broken mirrors fracturing her reflection, cold blue light with a scarlet accent, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin extends one arm toward her own reflection inside a hall of cracked and shard-broken mirrors fracturing her reflection; the camera spins with her. cold blue light with a scarlet accent, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p13",
+      "sceneId": "s2",
+      "index": 3,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a hall of cracked and shard-broken mirrors fracturing her reflection, cold blue light with a scarlet accent",
+      "action": "she flows through a low sensual floor movement",
+      "cameraFraming": "medium",
+      "cameraMovement": "orbit",
+      "lensIntention": "anamorphic",
+      "lighting": "cold blue light with a scarlet accent",
+      "emotionalIntention": "intensity",
+      "temporalProgression": "flows through a low sensual floor movement as a low-angle orbit",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=flowing",
+      "endStateRef": "phase=fracturing",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin flows through a low sensual floor movement, a hall of cracked and shard-broken mirrors fracturing her reflection, cold blue light with a scarlet accent, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin flows through a low sensual floor movement inside a hall of cracked and shard-broken mirrors fracturing her reflection; a low-angle orbit. cold blue light with a scarlet accent, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p14",
+      "sceneId": "s2",
+      "index": 4,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a hall of cracked and shard-broken mirrors fracturing her reflection, cold blue light with a scarlet accent",
+      "action": "she arches into a graceful backbend",
+      "cameraFraming": "wide",
+      "cameraMovement": "orbit",
+      "lensIntention": "anamorphic",
+      "lighting": "cold blue light with a scarlet accent",
+      "emotionalIntention": "intensity",
+      "temporalProgression": "arches into a graceful backbend as the camera slowly orbits around her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=flowing",
+      "endStateRef": "phase=fracturing",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin arches into a graceful backbend, a hall of cracked and shard-broken mirrors fracturing her reflection, cold blue light with a scarlet accent, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin arches into a graceful backbend inside a hall of cracked and shard-broken mirrors fracturing her reflection; the camera slowly orbits around her. cold blue light with a scarlet accent, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p15",
+      "sceneId": "s3",
+      "index": 0,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a kaleidoscopic dome of mirrors multiplying her in perfect symmetry, jewel-tone magenta and violet light",
+      "action": "she walks gracefully between the mirrors trailing silk",
+      "cameraFraming": "wide",
+      "cameraMovement": "push-in",
+      "lensIntention": "anamorphic",
+      "lighting": "jewel-tone magenta and violet light",
+      "emotionalIntention": "hypnotic bloom",
+      "temporalProgression": "walks gracefully between the mirrors trailing silk as a smooth push-in toward her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=fracturing",
+      "endStateRef": "phase=blooming",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin walks gracefully between the mirrors trailing silk, a kaleidoscopic dome of mirrors multiplying her in perfect symmetry, jewel-tone magenta and violet light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin walks gracefully between the mirrors trailing silk inside a kaleidoscopic dome of mirrors multiplying her in perfect symmetry; a smooth push-in toward her. jewel-tone magenta and violet light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p16",
+      "sceneId": "s3",
+      "index": 1,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a kaleidoscopic dome of mirrors multiplying her in perfect symmetry, jewel-tone magenta and violet light",
+      "action": "she sweeps both arms upward in a triumphant pose",
+      "cameraFraming": "medium",
+      "cameraMovement": "pullback",
+      "lensIntention": "anamorphic",
+      "lighting": "jewel-tone magenta and violet light",
+      "emotionalIntention": "hypnotic bloom",
+      "temporalProgression": "sweeps both arms upward in a triumphant pose as a slow pullback revealing the mirrors",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=fracturing",
+      "endStateRef": "phase=blooming",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin sweeps both arms upward in a triumphant pose, a kaleidoscopic dome of mirrors multiplying her in perfect symmetry, jewel-tone magenta and violet light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin sweeps both arms upward in a triumphant pose inside a kaleidoscopic dome of mirrors multiplying her in perfect symmetry; a slow pullback revealing the mirrors. jewel-tone magenta and violet light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p17",
+      "sceneId": "s3",
+      "index": 2,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a kaleidoscopic dome of mirrors multiplying her in perfect symmetry, jewel-tone magenta and violet light",
+      "action": "she turns sharply, hair and fabric whirling",
+      "cameraFraming": "wide",
+      "cameraMovement": "crane",
+      "lensIntention": "anamorphic",
+      "lighting": "jewel-tone magenta and violet light",
+      "emotionalIntention": "hypnotic bloom",
+      "temporalProgression": "turns sharply, hair and fabric whirling as the camera cranes up and rotates",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=fracturing",
+      "endStateRef": "phase=blooming",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin turns sharply, hair and fabric whirling, a kaleidoscopic dome of mirrors multiplying her in perfect symmetry, jewel-tone magenta and violet light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin turns sharply, hair and fabric whirling inside a kaleidoscopic dome of mirrors multiplying her in perfect symmetry; the camera cranes up and rotates. jewel-tone magenta and violet light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p18",
+      "sceneId": "s3",
+      "index": 3,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a kaleidoscopic dome of mirrors multiplying her in perfect symmetry, jewel-tone magenta and violet light",
+      "action": "she kneels and reaches upward",
+      "cameraFraming": "medium",
+      "cameraMovement": "tracking",
+      "lensIntention": "anamorphic",
+      "lighting": "jewel-tone magenta and violet light",
+      "emotionalIntention": "hypnotic bloom",
+      "temporalProgression": "kneels and reaches upward as a tracking move gliding past the mirrors",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=fracturing",
+      "endStateRef": "phase=blooming",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin kneels and reaches upward, a kaleidoscopic dome of mirrors multiplying her in perfect symmetry, jewel-tone magenta and violet light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin kneels and reaches upward inside a kaleidoscopic dome of mirrors multiplying her in perfect symmetry; a tracking move gliding past the mirrors. jewel-tone magenta and violet light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p19",
+      "sceneId": "s3",
+      "index": 4,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a kaleidoscopic dome of mirrors multiplying her in perfect symmetry, jewel-tone magenta and violet light",
+      "action": "she twirls, her gown blooming outward",
+      "cameraFraming": "wide",
+      "cameraMovement": "orbit",
+      "lensIntention": "anamorphic",
+      "lighting": "jewel-tone magenta and violet light",
+      "emotionalIntention": "hypnotic bloom",
+      "temporalProgression": "twirls, her gown blooming outward as the camera spins with her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=fracturing",
+      "endStateRef": "phase=blooming",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin twirls, her gown blooming outward, a kaleidoscopic dome of mirrors multiplying her in perfect symmetry, jewel-tone magenta and violet light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin twirls, her gown blooming outward inside a kaleidoscopic dome of mirrors multiplying her in perfect symmetry; the camera spins with her. jewel-tone magenta and violet light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p20",
+      "sceneId": "s4",
+      "index": 0,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a grid of neon-edged mirror panels reflecting her endlessly, electric cyan and green neon light",
+      "action": "she rises into a slow graceful arabesque",
+      "cameraFraming": "wide",
+      "cameraMovement": "orbit",
+      "lensIntention": "anamorphic",
+      "lighting": "electric cyan and green neon light",
+      "emotionalIntention": "soaring energy",
+      "temporalProgression": "rises into a slow graceful arabesque as a low-angle orbit",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=blooming",
+      "endStateRef": "phase=soaring",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin rises into a slow graceful arabesque, a grid of neon-edged mirror panels reflecting her endlessly, electric cyan and green neon light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin rises into a slow graceful arabesque inside a grid of neon-edged mirror panels reflecting her endlessly; a low-angle orbit. electric cyan and green neon light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p21",
+      "sceneId": "s4",
+      "index": 1,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a grid of neon-edged mirror panels reflecting her endlessly, electric cyan and green neon light",
+      "action": "she spins elegantly with her gown sweeping through the air",
+      "cameraFraming": "medium",
+      "cameraMovement": "orbit",
+      "lensIntention": "anamorphic",
+      "lighting": "electric cyan and green neon light",
+      "emotionalIntention": "soaring energy",
+      "temporalProgression": "spins elegantly with her gown sweeping through the air as the camera slowly orbits around her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=blooming",
+      "endStateRef": "phase=soaring",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin spins elegantly with her gown sweeping through the air, a grid of neon-edged mirror panels reflecting her endlessly, electric cyan and green neon light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin spins elegantly with her gown sweeping through the air inside a grid of neon-edged mirror panels reflecting her endlessly; the camera slowly orbits around her. electric cyan and green neon light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p22",
+      "sceneId": "s4",
+      "index": 2,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a grid of neon-edged mirror panels reflecting her endlessly, electric cyan and green neon light",
+      "action": "she extends one arm toward her own reflection",
+      "cameraFraming": "wide",
+      "cameraMovement": "push-in",
+      "lensIntention": "anamorphic",
+      "lighting": "electric cyan and green neon light",
+      "emotionalIntention": "soaring energy",
+      "temporalProgression": "extends one arm toward her own reflection as a smooth push-in toward her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=blooming",
+      "endStateRef": "phase=soaring",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin extends one arm toward her own reflection, a grid of neon-edged mirror panels reflecting her endlessly, electric cyan and green neon light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin extends one arm toward her own reflection inside a grid of neon-edged mirror panels reflecting her endlessly; a smooth push-in toward her. electric cyan and green neon light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p23",
+      "sceneId": "s4",
+      "index": 3,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a grid of neon-edged mirror panels reflecting her endlessly, electric cyan and green neon light",
+      "action": "she flows through a low sensual floor movement",
+      "cameraFraming": "medium",
+      "cameraMovement": "pullback",
+      "lensIntention": "anamorphic",
+      "lighting": "electric cyan and green neon light",
+      "emotionalIntention": "soaring energy",
+      "temporalProgression": "flows through a low sensual floor movement as a slow pullback revealing the mirrors",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=blooming",
+      "endStateRef": "phase=soaring",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin flows through a low sensual floor movement, a grid of neon-edged mirror panels reflecting her endlessly, electric cyan and green neon light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin flows through a low sensual floor movement inside a grid of neon-edged mirror panels reflecting her endlessly; a slow pullback revealing the mirrors. electric cyan and green neon light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p24",
+      "sceneId": "s4",
+      "index": 4,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "a grid of neon-edged mirror panels reflecting her endlessly, electric cyan and green neon light",
+      "action": "she arches into a graceful backbend",
+      "cameraFraming": "wide",
+      "cameraMovement": "crane",
+      "lensIntention": "anamorphic",
+      "lighting": "electric cyan and green neon light",
+      "emotionalIntention": "soaring energy",
+      "temporalProgression": "arches into a graceful backbend as the camera cranes up and rotates",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=blooming",
+      "endStateRef": "phase=soaring",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin arches into a graceful backbend, a grid of neon-edged mirror panels reflecting her endlessly, electric cyan and green neon light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin arches into a graceful backbend inside a grid of neon-edged mirror panels reflecting her endlessly; the camera cranes up and rotates. electric cyan and green neon light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p25",
+      "sceneId": "s5",
+      "index": 0,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "an endless tunnel of mirrors spiraling hundreds of reflections around her, radiant golden light",
+      "action": "she walks gracefully between the mirrors trailing silk",
+      "cameraFraming": "wide",
+      "cameraMovement": "tracking",
+      "lensIntention": "anamorphic",
+      "lighting": "radiant golden light",
+      "emotionalIntention": "ecstatic triumph",
+      "temporalProgression": "walks gracefully between the mirrors trailing silk as a tracking move gliding past the mirrors",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=soaring",
+      "endStateRef": "phase=triumphant",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin walks gracefully between the mirrors trailing silk, an endless tunnel of mirrors spiraling hundreds of reflections around her, radiant golden light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin walks gracefully between the mirrors trailing silk inside an endless tunnel of mirrors spiraling hundreds of reflections around her; a tracking move gliding past the mirrors. radiant golden light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p26",
+      "sceneId": "s5",
+      "index": 1,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "an endless tunnel of mirrors spiraling hundreds of reflections around her, radiant golden light",
+      "action": "she sweeps both arms upward in a triumphant pose",
+      "cameraFraming": "medium",
+      "cameraMovement": "orbit",
+      "lensIntention": "anamorphic",
+      "lighting": "radiant golden light",
+      "emotionalIntention": "ecstatic triumph",
+      "temporalProgression": "sweeps both arms upward in a triumphant pose as the camera spins with her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=soaring",
+      "endStateRef": "phase=triumphant",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin sweeps both arms upward in a triumphant pose, an endless tunnel of mirrors spiraling hundreds of reflections around her, radiant golden light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin sweeps both arms upward in a triumphant pose inside an endless tunnel of mirrors spiraling hundreds of reflections around her; the camera spins with her. radiant golden light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p27",
+      "sceneId": "s5",
+      "index": 2,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "an endless tunnel of mirrors spiraling hundreds of reflections around her, radiant golden light",
+      "action": "she turns sharply, hair and fabric whirling",
+      "cameraFraming": "wide",
+      "cameraMovement": "orbit",
+      "lensIntention": "anamorphic",
+      "lighting": "radiant golden light",
+      "emotionalIntention": "ecstatic triumph",
+      "temporalProgression": "turns sharply, hair and fabric whirling as a low-angle orbit",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=soaring",
+      "endStateRef": "phase=triumphant",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin turns sharply, hair and fabric whirling, an endless tunnel of mirrors spiraling hundreds of reflections around her, radiant golden light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin turns sharply, hair and fabric whirling inside an endless tunnel of mirrors spiraling hundreds of reflections around her; a low-angle orbit. radiant golden light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p28",
+      "sceneId": "s5",
+      "index": 3,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "an endless tunnel of mirrors spiraling hundreds of reflections around her, radiant golden light",
+      "action": "she kneels and reaches upward",
+      "cameraFraming": "medium",
+      "cameraMovement": "orbit",
+      "lensIntention": "anamorphic",
+      "lighting": "radiant golden light",
+      "emotionalIntention": "ecstatic triumph",
+      "temporalProgression": "kneels and reaches upward as the camera slowly orbits around her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=soaring",
+      "endStateRef": "phase=triumphant",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin kneels and reaches upward, an endless tunnel of mirrors spiraling hundreds of reflections around her, radiant golden light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin kneels and reaches upward inside an endless tunnel of mirrors spiraling hundreds of reflections around her; the camera slowly orbits around her. radiant golden light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    },
+    {
+      "id": "p29",
+      "sceneId": "s5",
+      "index": 4,
+      "durationSec": 6,
+      "subject": "the dancer",
+      "environment": "an endless tunnel of mirrors spiraling hundreds of reflections around her, radiant golden light",
+      "action": "she twirls, her gown blooming outward",
+      "cameraFraming": "wide",
+      "cameraMovement": "push-in",
+      "lensIntention": "anamorphic",
+      "lighting": "radiant golden light",
+      "emotionalIntention": "ecstatic triumph",
+      "temporalProgression": "twirls, her gown blooming outward as a smooth push-in toward her",
+      "continuityConstraints": [
+        "2.39 letterbox",
+        "mirror-dominated",
+        "consistent dancer",
+        "no text",
+        "tasteful"
+      ],
+      "referenceAssets": [
+        "dancer",
+        "mirror-hall"
+      ],
+      "startStateRef": "phase=soaring",
+      "endStateRef": "phase=triumphant",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": true,
+        "sfx": [
+          "sub pulse",
+          "mirror shimmer"
+        ],
+        "silence": false
+      },
+      "model": {
+        "provider": "cloudflare-workers-ai",
+        "modelId": "bytedance/seedance-2.5",
+        "rationale": "CF-native keyless video rail (wrangler OAuth ai:write), one model = consistent look. 720p 6s, CF-billed.",
+        "estCostUsd": 0.36,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal",
+        "mirrors dominate",
+        "no text"
+      ],
+      "keyframePrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin twirls, her gown blooming outward, an endless tunnel of mirrors spiraling hundreds of reflections around her, radiant golden light, 2.39",
+      "veoPrompt": "a stunningly beautiful woman with long dark hair in an elegant flowing cream silk gown, bare shoulders, graceful and sensual, photoreal skin twirls, her gown blooming outward inside an endless tunnel of mirrors spiraling hundreds of reflections around her; a smooth push-in toward her. radiant golden light, mirrors multiplying her reflections to infinity, fine-art fashion film, dramatic chiaroscuro, 2.39 cinematic, fine film grain, hyper-real photoreal, no text, no watermark.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": false,
+      "negativePrompt": "cartoon, anime, CGI, plastic skin, deformed, extra limbs, floating, warped face, text, watermark, nudity, explicit"
+    }
+  ],
+  "budget": {
+    "maxUsd": 20,
+    "spentUsd": 0,
+    "requireApproval": false
+  },
+  "qualityAcceptance": [
+    "one consistent gorgeous dancer across all shots",
+    "every frame mirror-dominated with rotating photography",
+    "six distinct color movements",
+    "beat-cut to the full 5:01 track",
+    "tasteful fine-art (model output ceiling)",
+    "2.39 letterbox, no text"
+  ]
+}

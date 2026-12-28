@@ -1,0 +1,1258 @@
+{
+  "id": "i-killed-your-dragon",
+  "createdAtIso": "2026-10-24T00:00:00Z",
+  "brief": {
+    "concept": "Music video for bZ's 'I Killed Your Dragon' — a HEROIC STORY OF CONQUERING: a lone warrior (a MAN, matching the song's masculine energy) fights through a brutal war and slays the immortal dragon the kingdom could not. HBO-level, genius production that HIGHLIGHTS grounded ACTION scenes fitting the song — the charge, the climb, the kill — never a montage. Spine: PERSEVERANCE, ADAPTABILITY, SELF-MASTERY. 100% photoreal, indistinguishable from real live-action; anamorphic 2.39, teal+amber grade. Fire ONLY when motivated (the dragon's breath, a burning field) — NEVER fire for no reason. Any women appear GROUNDED and real (standing/walking, NEVER floating or levitating), dignified, never exploitative. No superimposed holograms/HUD/overlays.",
+    "durationSec": 254.6,
+    "aspectRatio": "2.39:1",
+    "mood": "grounded, visceral, heroic; the grit and weight of real battle; hard-won conquest",
+    "format": "music-video",
+    "song": { "title": "I Killed Your Dragon" }
+  },
+  "logline": "A lone warrior endures a trial of fire to master the immortal beast — and himself — and at every hard-won triumph, beauty answers his perseverance.",
+  "synopsis": "Darius walks alone into a wildfire pass toward a kingdom the dragon has terrorized for generations. The people swear the beast cannot die; he perseveres through the inferno, adapts where brute force fails, and climbs its spine over a molten valley to drive his one notched sword through its skull. At each hard-won victory — synced to the triumphant lyrics — a radiant beautiful woman appears, beauty answering his will. But as the beast falls he sees the harder test is within: mastery and monstrosity look alike, and its surviving fire takes root in him. He masters the fire instead of being consumed, rising formidable as the sky turns from blood-red to blue. He endured it all to become who he needed to be.",
+  "characters": [
+    {
+      "id": "darius",
+      "name": "Darius",
+      "description": "A multicultural warrior man — North African / Middle-Eastern / South-Asian features, early 30s — scarred and battle-worn, in bronze-and-leather scale armor, carrying one notched sword. Dignified and powerful; endurance and grief under a set jaw.",
+      "state": { "armor": "clean", "warrior_fire": "none" },
+      "externalGoal": "Slay the immortal dragon — overcome the great obstacle that has beaten everyone before him",
+      "internalNeed": "To master himself — to persevere and adapt rather than break, and become who he needs to be",
+      "contradiction": "The only way through is to become as relentless and formidable as the beast — self-mastery that risks becoming monstrous",
+      "voice": "Silent, enduring, adaptive; speaks only in action",
+      "vulnerabilities": ["exhaustion and grief", "the temptation to quit"],
+      "blindSpots": [
+        "that mastery and monstrosity can look alike",
+        "that becoming formidable carries a cost"
+      ],
+      "relationships": {
+        "the-dragon": "the great obstacle and the beast within he must master",
+        "red-moon-kingdom": "the kingdom that doubted he could endure"
+      }
+    }
+  ],
+  "locations": [
+    {
+      "id": "wildfire-pass",
+      "name": "The Wildfire Pass",
+      "description": "A towering mountain pass ablaze with wildfire, cold rain falling through the flames; smoke, ember, and a blood-red moon above."
+    },
+    {
+      "id": "red-moon-kingdom",
+      "name": "The Red-Moon Kingdom",
+      "description": "A walled mythic kingdom of sun-gold stone and bronze, banners scorched, under a blood-red moon; its scorched walls seem to whisper."
+    },
+    {
+      "id": "volcanic-valley",
+      "name": "The Volcanic Valley",
+      "description": "A valley glowing molten gold — the dragon's lair; obsidian rock and rivers of lava."
+    },
+    {
+      "id": "dragon-spine",
+      "name": "The Dragon's Spine",
+      "description": "The ridged back of the colossal dragon, scales like shields, high above the molten valley."
+    },
+    {
+      "id": "ash-plaza",
+      "name": "The Ash Plaza",
+      "description": "The kingdom's great square at dawn, ash falling like snow, the empty throne visible."
+    }
+  ],
+  "props": [
+    {
+      "id": "notched-sword",
+      "name": "The Notched Sword",
+      "description": "A single notched, battle-worn sword — his only weapon; later alight with the dragon's own fire.",
+      "state": { "blade": "steel" }
+    },
+    {
+      "id": "the-dragon",
+      "name": "The Dragon",
+      "description": "A colossal immortal dragon, scales of obsidian and bronze, molten light between its plates — the terror the empire was built on.",
+      "state": { "status": "alive-unseen" }
+    }
+  ],
+  "wardrobe": [
+    {
+      "id": "bronze-scale-mail",
+      "name": "Bronze Scale Armor",
+      "description": "Bronze-and-leather scale armor over a travel-worn cloak; scorches and ember-light accumulate across the film.",
+      "state": { "condition": "clean" }
+    }
+  ],
+  "setupPayoffs": [
+    {
+      "id": "sp-sword",
+      "detail": "The warrior's single notched sword",
+      "setupSceneId": "s0",
+      "payoffSceneId": "s7",
+      "initialMeaning": "His only, fragile weapon against an immortal beast",
+      "finalMeaning": "Alight with the dragon's own fire as he masters it",
+      "isMotif": true
+    },
+    {
+      "id": "sp-fire",
+      "detail": "The wildfire he walks through",
+      "setupSceneId": "s0",
+      "payoffSceneId": "s7",
+      "initialMeaning": "The enemy element, the obstacle in his path",
+      "finalMeaning": "The fire is now his to command — mastered, not consumed",
+      "isMotif": true
+    },
+    {
+      "id": "sp-redmoon",
+      "detail": "The blood-red moon over the kingdom",
+      "setupSceneId": "s1",
+      "payoffSceneId": "s8",
+      "initialMeaning": "Omen of the dragon's terror",
+      "finalMeaning": "The sky finally turns blue — the trial endured, the man transformed",
+      "isMotif": true
+    },
+    {
+      "id": "sp-muse",
+      "detail": "A radiant beautiful woman appears at each moment of victory",
+      "setupSceneId": "s2",
+      "payoffSceneId": "s7",
+      "initialMeaning": "The first radiant vision that answers his perseverance",
+      "finalMeaning": "Triumph fully manifest — beauty crowning his hard-won self-mastery",
+      "isMotif": true
+    }
+  ],
+  "emotionalTrajectory": [
+    "grief-hardened resolve",
+    "enduring dread",
+    "ferocious certainty",
+    "adaptive fury",
+    "savage grief",
+    "hard-won triumph",
+    "cold doubt",
+    "mastered exaltation",
+    "earned peace"
+  ],
+  "scenes": [
+    {
+      "id": "s0",
+      "index": 0,
+      "title": "Through the Wildfire",
+      "narrativePurpose": "Establish the man choosing to endure the trial of fire alone — perseverance.",
+      "protagonist": "darius",
+      "objective": "Darius must cross the burning pass to reach the dragon everyone fears.",
+      "opposition": "A wall of wildfire, choking smoke, and a mountain shaking underfoot.",
+      "visibleActions": [
+        {
+          "subject": "darius",
+          "action": "walks straight into a towering wall of wildfire as rain hisses off his bronze armor",
+          "objectInteraction": "grips the notched sword",
+          "subtext": "he will endure what broke everyone before him"
+        }
+      ],
+      "decision": "He steps into the flame instead of turning back.",
+      "change": "He crosses from the safe world into the dragon's domain.",
+      "consequence": "The kingdom's whisper — 'the dragon's not dead' — reaches him and hardens his resolve.",
+      "audienceLearns": "He is alone and will endure the fire everyone else fled — perseverance made flesh.",
+      "emotionalStateStart": "grief-hardened resolve",
+      "emotionalStateEnd": "committed dread",
+      "startState": {
+        "armor": "clean",
+        "dragon": "alive-unseen",
+        "kingdom": "terrorized",
+        "sky": "red-moon",
+        "warrior_fire": "none"
+      },
+      "endState": {
+        "armor": "soot",
+        "dragon": "alive-unseen",
+        "kingdom": "terrorized",
+        "sky": "red-moon",
+        "warrior_fire": "none"
+      },
+      "causedByPreviousVia": null,
+      "setupPayoffRefs": ["sp-sword", "sp-fire"],
+      "durationSec": 18
+    },
+    {
+      "id": "s1",
+      "index": 1,
+      "title": "The Whispering Kingdom",
+      "narrativePurpose": "The obstacle is called immortal; he adapts rather than despair; the beast shows itself.",
+      "protagonist": "darius",
+      "objective": "Darius must find the lair as the walled kingdom warns him the dragon cannot die.",
+      "opposition": "The kingdom's despair and the sense that the beast is immortal.",
+      "visibleActions": [
+        {
+          "subject": "darius",
+          "action": "presses a scarred hand to the scorched city gate as the blood-red moon rises",
+          "subtext": "where others gave up, he looks for the way through"
+        }
+      ],
+      "decision": "He turns from the cowering gates toward the volcanic glow beyond.",
+      "change": "He rejects the kingdom's despair and fixes on the lair.",
+      "consequence": "The molten glow becomes his path; the beast stirs, sensing him.",
+      "audienceLearns": "The obstacle calls itself immortal; he adapts instead of breaking.",
+      "emotionalStateStart": "committed dread",
+      "emotionalStateEnd": "defiant purpose",
+      "startState": {
+        "armor": "soot",
+        "dragon": "alive-unseen",
+        "kingdom": "terrorized",
+        "sky": "red-moon",
+        "warrior_fire": "none"
+      },
+      "endState": {
+        "armor": "soot",
+        "dragon": "alive-revealed",
+        "kingdom": "terrorized",
+        "sky": "red-moon",
+        "warrior_fire": "none"
+      },
+      "causedByPreviousVia": "because",
+      "setupPayoffRefs": ["sp-redmoon"],
+      "durationSec": 16
+    },
+    {
+      "id": "s2",
+      "index": 2,
+      "title": "War-Cry (First Victory)",
+      "narrativePurpose": "His first triumphant beat — his will as his weapon; the women-of-victory motif plants as a radiant woman appears on the victorious lyric.",
+      "protagonist": "darius",
+      "objective": "Darius must break through the wall of flame and seize his first victory.",
+      "opposition": "His own doubt and the beast's overwhelming scale.",
+      "visibleActions": [
+        {
+          "subject": "darius",
+          "action": "bursts through the wall of flame and raises the notched sword in triumph as a radiant woman appears in the embers",
+          "subtext": "perseverance is answered — beauty crowns the first victory"
+        }
+      ],
+      "decision": "He commits fully — no retreat, whatever it costs.",
+      "change": "Doubt hardens into ferocious certainty as a radiant woman appears in the firelight — the first vision of victory.",
+      "consequence": "His triumph propels him up toward the lair and the beast.",
+      "audienceLearns": "His will is his weapon; triumph summons beauty — perseverance is rewarded.",
+      "emotionalStateStart": "defiant purpose",
+      "emotionalStateEnd": "ferocious certainty",
+      "startState": {
+        "armor": "soot",
+        "dragon": "alive-revealed",
+        "kingdom": "terrorized",
+        "sky": "red-moon",
+        "warrior_fire": "none"
+      },
+      "endState": {
+        "armor": "soot",
+        "dragon": "alive-revealed",
+        "kingdom": "terrorized",
+        "sky": "red-moon",
+        "warrior_fire": "none"
+      },
+      "causedByPreviousVia": "therefore",
+      "setupPayoffRefs": ["sp-muse"],
+      "durationSec": 24
+    },
+    {
+      "id": "s3",
+      "index": 3,
+      "title": "The Climb and the Kill",
+      "narrativePurpose": "Adaptability and skill — he climbs the beast over the molten valley and drives the blade home where brute force fails.",
+      "protagonist": "darius",
+      "objective": "Darius must reach the dragon's head and drive his blade through it.",
+      "opposition": "The beast's wings, claws, and fire, and the molten drop below.",
+      "visibleActions": [
+        {
+          "subject": "darius",
+          "action": "climbs the dragon's spine over the molten valley and drives his sword through the crown of its skull",
+          "subtext": "skill and will do what strength alone could not"
+        }
+      ],
+      "decision": "He drives the last blade home instead of retreating.",
+      "change": "The immortal beast is mortally struck and begins to fall.",
+      "consequence": "The fire goes silent; the beast crashes and the kingdom wakes.",
+      "audienceLearns": "He adapts and masters the climb — skill and will over brute impossibility.",
+      "emotionalStateStart": "ferocious certainty",
+      "emotionalStateEnd": "savage grief",
+      "startState": {
+        "armor": "soot",
+        "dragon": "alive-revealed",
+        "kingdom": "terrorized",
+        "sky": "red-moon",
+        "warrior_fire": "none"
+      },
+      "endState": {
+        "armor": "scorched",
+        "dragon": "slain",
+        "kingdom": "terrorized",
+        "sky": "red-moon",
+        "warrior_fire": "none"
+      },
+      "causedByPreviousVia": "therefore",
+      "setupPayoffRefs": ["sp-sword"],
+      "durationSec": 34
+    },
+    {
+      "id": "s4",
+      "index": 4,
+      "title": "The Fall",
+      "narrativePurpose": "Endurance of consequence — the beast collapses; the kingdom wakes; the cost lands on him.",
+      "protagonist": "darius",
+      "objective": "Darius must survive the beast's collapse and witness what he's done.",
+      "opposition": "The dragon's death-throes and the shockwave of its fall.",
+      "visibleActions": [
+        {
+          "subject": "darius",
+          "action": "rides the toppling beast down through smoke and lands kneeling in the ash as the shockwave rolls out",
+          "subtext": "endurance means staying with the cost, not fleeing it"
+        }
+      ],
+      "decision": "He stays with the body rather than flee.",
+      "change": "The beast is down; the kingdom stirs awake to the sound.",
+      "consequence": "The kingdom's people emerge and dawn starts to break.",
+      "audienceLearns": "Endurance means staying with the cost, not fleeing it.",
+      "emotionalStateStart": "savage grief",
+      "emotionalStateEnd": "stunned stillness",
+      "startState": {
+        "armor": "scorched",
+        "dragon": "slain",
+        "kingdom": "terrorized",
+        "sky": "red-moon",
+        "warrior_fire": "none"
+      },
+      "endState": {
+        "armor": "scorched",
+        "dragon": "slain",
+        "kingdom": "waking",
+        "sky": "red-moon",
+        "warrior_fire": "none"
+      },
+      "causedByPreviousVia": "therefore",
+      "setupPayoffRefs": [],
+      "durationSec": 16
+    },
+    {
+      "id": "s5",
+      "index": 5,
+      "title": "Triumph at the Edge of Dawn",
+      "narrativePurpose": "Hard-won victory made real — he roars in triumph and beautiful women appear around him in the dawn, beauty answering his perseverance.",
+      "protagonist": "darius",
+      "objective": "Darius must claim the victory he endured for.",
+      "opposition": "His own grief undercutting the triumph.",
+      "visibleActions": [
+        {
+          "subject": "darius",
+          "action": "stands in the real ashes and roars in triumph as beautiful women appear around him in the dawn light",
+          "subtext": "the victory is real, and beauty answers the man who endured"
+        }
+      ],
+      "decision": "He lets himself claim the win he fought for.",
+      "change": "Dread gives way to hard-won triumph as women of victory appear in the dawn.",
+      "consequence": "As he exults, the dragon's surviving spark begins to seek him.",
+      "audienceLearns": "The victory is real; beauty and triumph answer his perseverance.",
+      "emotionalStateStart": "stunned stillness",
+      "emotionalStateEnd": "triumphant release",
+      "startState": {
+        "armor": "scorched",
+        "dragon": "slain",
+        "kingdom": "waking",
+        "sky": "red-moon",
+        "warrior_fire": "none"
+      },
+      "endState": {
+        "armor": "scorched",
+        "dragon": "slain",
+        "kingdom": "waking",
+        "sky": "dawn",
+        "warrior_fire": "none"
+      },
+      "causedByPreviousVia": "because",
+      "setupPayoffRefs": ["sp-muse"],
+      "durationSec": 24
+    },
+    {
+      "id": "s6",
+      "index": 6,
+      "title": "Guardian or Curse",
+      "narrativePurpose": "The inner test — mastery and monstrosity look alike; was he hero or destroyer?",
+      "protagonist": "darius",
+      "objective": "Darius must reckon with what the kingdom actually was.",
+      "opposition": "The dawning truth that the beast held the empire together.",
+      "visibleActions": [
+        {
+          "subject": "darius",
+          "action": "looks from the dead beast to the crumbling kingdom as its dark blood runs down his arm",
+          "subtext": "the real test was never the dragon — it is within him"
+        }
+      ],
+      "decision": "He accepts the blood on him — he will not disown the deed.",
+      "change": "Triumph curdles into cold doubt as the beast's spark enters him.",
+      "consequence": "The surviving fire takes root in him; the final test of self-mastery begins.",
+      "audienceLearns": "Mastery and monstrosity can look alike — the real test is within.",
+      "emotionalStateStart": "triumphant release",
+      "emotionalStateEnd": "cold doubt",
+      "startState": {
+        "armor": "scorched",
+        "dragon": "slain",
+        "kingdom": "waking",
+        "sky": "dawn",
+        "warrior_fire": "none"
+      },
+      "endState": {
+        "armor": "scorched",
+        "dragon": "slain-smoking",
+        "kingdom": "waking",
+        "sky": "dawn",
+        "warrior_fire": "kindled"
+      },
+      "causedByPreviousVia": "but",
+      "setupPayoffRefs": [],
+      "durationSec": 30
+    },
+    {
+      "id": "s7",
+      "index": 7,
+      "title": "Master of the Fire",
+      "narrativePurpose": "Self-mastery: he masters the dragon's fire instead of being consumed and rises formidable; the women-of-victory motif pays off in full.",
+      "protagonist": "darius",
+      "objective": "Darius must master the fire now inside him instead of being consumed.",
+      "opposition": "The fire's pull to burn away his humanity.",
+      "visibleActions": [
+        {
+          "subject": "darius",
+          "action": "rises as embers ignite in his eyes and molten light runs through his veins, radiant women of victory around him while the kingdom kneels",
+          "subtext": "he masters the beast within — self-mastery, not surrender"
+        }
+      ],
+      "decision": "He masters the fire rather than let it master him.",
+      "change": "The man becomes a living master of the dragon's fire — formidable, not consumed.",
+      "consequence": "The kingdom now reveres and fears the man who endured and mastered it all.",
+      "audienceLearns": "True self-mastery: he masters the fire instead of being consumed — he becomes formidable.",
+      "emotionalStateStart": "cold doubt",
+      "emotionalStateEnd": "mastered exaltation",
+      "startState": {
+        "armor": "scorched",
+        "dragon": "slain-smoking",
+        "kingdom": "waking",
+        "sky": "dawn",
+        "warrior_fire": "kindled"
+      },
+      "endState": {
+        "armor": "ember-lit",
+        "dragon": "absorbed",
+        "kingdom": "kneeling",
+        "sky": "dawn",
+        "warrior_fire": "blazing"
+      },
+      "causedByPreviousVia": "therefore",
+      "setupPayoffRefs": ["sp-sword", "sp-fire", "sp-muse"],
+      "durationSec": 50
+    },
+    {
+      "id": "s8",
+      "index": 8,
+      "title": "I Did It for You",
+      "narrativePurpose": "Earned peace: the sky clears; he endured and mastered himself — and did it to become who he needed to be.",
+      "protagonist": "darius",
+      "objective": "Darius must face the kingdom he saved and the man he's become.",
+      "opposition": "The tenderness of his motive against the formidable figure he now is.",
+      "visibleActions": [
+        {
+          "subject": "darius",
+          "action": "lowers the fire-alight sword and looks over the silent kingdom as the red sky finally turns blue",
+          "subtext": "everything he endured, he endured to become who he needed to be"
+        }
+      ],
+      "decision": "He turns to face the kingdom rather than vanish.",
+      "change": "The red moon yields to blue dawn; the trial is endured, the man transformed.",
+      "consequence": "A new, hard-won peace — the real quest, mastery of the self, goes on.",
+      "audienceLearns": "Perseverance, adaptability, self-mastery — he did it to become who he needed to be.",
+      "emotionalStateStart": "mastered exaltation",
+      "emotionalStateEnd": "earned peace",
+      "startState": {
+        "armor": "ember-lit",
+        "dragon": "absorbed",
+        "kingdom": "kneeling",
+        "sky": "dawn",
+        "warrior_fire": "blazing"
+      },
+      "endState": {
+        "armor": "ember-lit",
+        "dragon": "absorbed",
+        "kingdom": "kneeling",
+        "sky": "blue",
+        "warrior_fire": "blazing-contained"
+      },
+      "causedByPreviousVia": "but",
+      "setupPayoffRefs": ["sp-redmoon"],
+      "durationSec": 42.6
+    }
+  ],
+  "shots": [
+    {
+      "id": "p0",
+      "sceneId": "s0",
+      "index": 0,
+      "durationSec": 8,
+      "subject": "Darius, the scarred bronze-armored warrior, small and resolute in a canyon of wildfire",
+      "environment": "A towering mountain pass ablaze, cold rain falling through flame, ember and smoke, blood-red moon above",
+      "action": "He walks forward into the wall of wildfire",
+      "cameraFraming": "establishing",
+      "cameraMovement": "push-in",
+      "lensIntention": "anamorphic 35mm, wide, shallow",
+      "lighting": "volumetric firelight, cold rain backlight, teal-and-amber grade",
+      "emotionalIntention": "committed endurance; the point of no return",
+      "temporalProgression": "he advances deeper into the flame as the camera pushes in",
+      "continuityConstraints": [
+        "scarred man, bronze-and-leather scale armor, one notched sword",
+        "soot-streaked, rain-wet",
+        "2.39 letterbox, teal+amber grade, fine grain, no text"
+      ],
+      "referenceAssets": ["darius", "bronze-scale-mail", "notched-sword"],
+      "startStateRef": "armor=clean",
+      "endStateRef": "armor=soot",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": false,
+        "sfx": ["wildfire roar", "rain hiss to steam", "ember crackle"],
+        "silence": false,
+        "note": "Veo native audio OFF; score to the original track"
+      },
+      "model": {
+        "provider": "fal",
+        "modelId": "fal-ai/veo3.1/image-to-video",
+        "rationale": "Veo 3.1 for photoreal fire/rain/atmosphere + motion; image-to-video from a flux keyframe for composition control",
+        "estCostUsd": 3.6,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal fire + volumetric light",
+        "no warping of the figure",
+        "rain visibly interacts with armor"
+      ],
+      "keyframePrompt": "A scarred multicultural male warrior (North African / Middle-Eastern / South-Asian, early 30s) in bronze-and-leather scale armor, one notched sword in hand, small and resolute at the mouth of a towering canyon of wildfire, cold rain sheeting down through the flames, embers streaming, a blood-red moon above, sun-gold obsidian rock",
+      "veoPrompt": "A real man in weathered bronze scale armor walks forward into a canyon of real raging wildfire; real flames tower and real smoke rolls, embers lift on the heat, cold rain cuts through and hisses to steam on his armor; a slow cinematic push-in; he does not slow.",
+      "useHeroAsFirstFrame": false
+    },
+    {
+      "id": "p1",
+      "sceneId": "s0",
+      "index": 1,
+      "durationSec": 8,
+      "subject": "Darius's scarred hand tightening on the notched sword",
+      "environment": "Inside the burning pass, firelight raking the blade, ember and rain",
+      "action": "His hand tightens on the sword hilt as firelight rakes the blade",
+      "cameraFraming": "insert",
+      "cameraMovement": "tracking",
+      "lensIntention": "macro, anamorphic, very shallow",
+      "lighting": "raking firelight, specular on steel, rain",
+      "emotionalIntention": "resolve made physical; the weapon motif",
+      "temporalProgression": "grip tightens, blade catches a flare of firelight",
+      "continuityConstraints": [
+        "scarred, battle-worn man's hand, bronze vambrace",
+        "notched battle-worn sword",
+        "2.39 letterbox, teal+amber grade, fine grain, no text"
+      ],
+      "referenceAssets": ["darius", "notched-sword", "bronze-scale-mail"],
+      "startStateRef": "armor=soot",
+      "endStateRef": "armor=soot",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": false,
+        "sfx": ["leather creak", "blade ring", "distant fire"],
+        "silence": false,
+        "note": "Veo native audio OFF; score to the original track"
+      },
+      "model": {
+        "provider": "fal",
+        "modelId": "fal-ai/veo3.1/image-to-video",
+        "rationale": "Veo 3.1 macro insert; image-to-video from a flux keyframe to hold the sword motif",
+        "estCostUsd": 3.6,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal steel + skin",
+        "rain beads and runs",
+        "no extra fingers"
+      ],
+      "keyframePrompt": "Extreme close insert of a scarred, battle-worn man's hand gripping a notched, battle-worn sword, firelight raking the steel, ember and rain in the air, a bronze vambrace at the wrist",
+      "veoPrompt": "Tracking macro: the scarred man's hand tightens on the notched sword hilt, knuckles flexing, a flare of firelight rakes down the blade; rain beads and runs; ember drifts past. Photoreal, shallow anamorphic.",
+      "useHeroAsFirstFrame": false
+    },
+    {
+      "id": "p2",
+      "sceneId": "s1",
+      "index": 2,
+      "durationSec": 8,
+      "subject": "Darius's scarred, rain-wet face lit by the red moon and distant fire",
+      "environment": "At the scorched kingdom gate under a blood-red moon; far behind him, deep in the smoke, the faint ember-glow of something immense",
+      "action": "He holds his gaze forward, unflinching, rain running down his face",
+      "cameraFraming": "close-up",
+      "cameraMovement": "push-in",
+      "lensIntention": "85mm-equivalent, anamorphic, very shallow",
+      "lighting": "red-moon key, warm fire rim, rain speculars",
+      "emotionalIntention": "self-mastery under pressure; he does not flinch",
+      "temporalProgression": "one slow breath; far behind him, deep in the smoke, an immense ember-glow swells; his eyes stay human",
+      "continuityConstraints": [
+        "scarred man's face, human eyes, set jaw",
+        "soot-streaked, rain-wet",
+        "2.39 letterbox, teal+amber grade"
+      ],
+      "referenceAssets": ["darius", "bronze-scale-mail"],
+      "startStateRef": "dragon=alive-unseen",
+      "endStateRef": "dragon=alive-revealed",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": false,
+        "sfx": ["low distant rumble", "rain", "single heartbeat"],
+        "silence": false,
+        "note": "Veo native audio OFF; score to the original track"
+      },
+      "model": {
+        "provider": "fal",
+        "modelId": "fal-ai/veo3.1/image-to-video",
+        "rationale": "Veo 3.1 for photoreal human micro-expression; image-to-video from a dedicated CLOSE-UP flux keyframe of Darius (not the full-body hero). The threat is a DISTANT ember-glow in the smoke — no creature-eye near the face (avoids Veo's human/creature safety refusal).",
+        "estCostUsd": 3.6,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal skin + micro-expression",
+        "his eyes remain fully human",
+        "the distant ember-glow reads as a far-off threat, never on his face"
+      ],
+      "keyframePrompt": "A scarred multicultural male warrior (North African / Middle-Eastern / South-Asian, early 30s), rain-wet face in extreme close-up, jaw set, human eyes fixed forward, lit by a blood-red moon and distant firelight; far behind him, deep in the smoke, a faint immense ember-glow",
+      "veoPrompt": "Slow push-in on his scarred, rain-wet face; he holds his gaze and takes one slow breath; far behind him, deep in the background smoke, an immense ember-glow swells; he does not flinch. Photoreal skin, true micro-expression, anamorphic, teal and amber.",
+      "useHeroAsFirstFrame": false
+    },
+    {
+      "id": "p3",
+      "sceneId": "s2",
+      "index": 3,
+      "durationSec": 8,
+      "subject": "Darius bursting through the wall of flame in triumph as a radiant beautiful woman appears",
+      "environment": "The breached wall of wildfire, embers and golden light blooming; the volcanic glow beyond",
+      "action": "He bursts through the wall of flame as a radiant woman appears in the embers behind him",
+      "cameraFraming": "wide",
+      "cameraMovement": "crane",
+      "lensIntention": "anamorphic 35mm, heroic low angle, shallow",
+      "lighting": "triumphant firelight, golden ember bloom, the woman luminous and warm",
+      "emotionalIntention": "hard-won first victory; beauty answers perseverance (the women-of-victory motif, synced to the triumphant lyric)",
+      "temporalProgression": "he breaks through the fire in triumph; from the embers and golden light a radiant beautiful woman coalesces behind him",
+      "continuityConstraints": [
+        "same man, in his established BRONZE-AND-LEATHER SCALE ARMOR (never shirtless)",
+        "the woman is a NEW, dignified, radiant multicultural goddess in FLOWING GOLDEN ROBES, fully clothed — a vision of victory, never exploitative",
+        "2.39 letterbox, teal+amber grade, fine grain, no text"
+      ],
+      "referenceAssets": ["darius", "notched-sword"],
+      "startStateRef": "dragon=alive-revealed",
+      "endStateRef": "dragon=alive-revealed",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": false,
+        "sfx": ["fire whoosh", "triumphant swell", "ember roar"],
+        "silence": false,
+        "note": "Veo native audio OFF; score to the original track — this cut lands on the first triumphant lyric"
+      },
+      "model": {
+        "provider": "fal",
+        "modelId": "fal-ai/veo3.1/image-to-video",
+        "rationale": "Veo 3.1 heroic victory beat; image-to-video from a flux keyframe staging the man's triumph + the radiant woman appearing (demonstrates the woman-on-victory sync)",
+        "estCostUsd": 3.6,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal fire + two photoreal humans, both fully clothed",
+        "man stays ARMORED (bronze scale), woman is a dignified robed goddess — never exploitative",
+        "triumphant, heroic composition"
+      ],
+      "keyframePrompt": "A scarred multicultural male warrior in FULL bronze-and-leather scale armor bursts through a towering wall of fire, triumphant, notched sword raised; behind him, from the glowing embers and golden light, a radiant beautiful multicultural woman appears as a goddess-like vision in flowing golden robes, fully clothed, luminous, dignified, serene; volcanic glow beyond",
+      "veoPrompt": "A real armored warrior stands atop a rise, chest heaving, and raises his bloodied sword as a ragged army roars below; a real woman in flowing golden robes walks forward through the drifting smoke to stand at his side — grounded and dignified, never floating; cold dawn light, sparse motivated fire from the battlefield behind, not everywhere; a slow heroic push-in.",
+      "useHeroAsFirstFrame": false,
+      "negativePrompt": "shirtless, bare chest, bare torso, naked, nudity, bikini, lingerie, underwear, cleavage, cheesecake, glamour model, pin-up, modern clothing"
+    },
+    {
+      "id": "a1",
+      "sceneId": "s2",
+      "index": 4,
+      "durationSec": 6,
+      "subject": "Darius charging and cutting down an enemy in the thick of battle",
+      "environment": "A chaotic, muddy battlefield at dusk under a steel-grey overcast sky; rain, grit, distant smoke, almost no fire",
+      "action": "He sprints forward, parries a spear, and cuts down an armored enemy with one brutal diagonal swing",
+      "cameraFraming": "medium",
+      "cameraMovement": "handheld",
+      "lensIntention": "anamorphic 35mm, handheld, visceral",
+      "lighting": "overcast dusk, cold steel-grey, naturalistic",
+      "emotionalIntention": "relentless heroic aggression — conquering through sheer will",
+      "temporalProgression": "mid-charge he parries and strikes down a foe without breaking stride",
+      "continuityConstraints": [
+        "same man (Darius), battered bronze scale armor, notched sword",
+        "grounded, real combat weight",
+        "2.39 letterbox, teal+amber grade, NO gratuitous fire"
+      ],
+      "referenceAssets": ["darius", "notched-sword", "bronze-scale-mail"],
+      "startStateRef": "battle",
+      "endStateRef": "battle",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": false,
+        "sfx": ["battle roar", "clash of steel", "rain and mud"],
+        "silence": false,
+        "note": "native audio discarded; score to the track"
+      },
+      "model": {
+        "provider": "minimax",
+        "modelId": "MiniMax-Hailuo-02",
+        "rationale": "MiniMax Hailuo-02 for grounded, photoreal combat action (cap-compliant $0.25/s, Brian's subscription)",
+        "estCostUsd": 1.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "grounded, visceral real combat",
+        "real weight + impact",
+        "minimal, motivated fire only — no fire for no reason"
+      ],
+      "veoPrompt": "A battle-hardened warrior in battered bronze scale armor charges through the chaos of a muddy battlefield at dusk, rain and grit in the air; he deflects a spear with his forearm and surges forward through the clash of soldiers, relentless and unstoppable; grounded, visceral, handheld camera tracking alongside him; overcast steel-grey sky, distant smoke, almost no fire.",
+      "useHeroAsFirstFrame": false
+    },
+    {
+      "id": "a2",
+      "sceneId": "s3",
+      "index": 5,
+      "durationSec": 6,
+      "subject": "Darius driving his sword through the skull of the fallen dragon — the kill",
+      "environment": "Atop a colossal fallen dragon on scorched rock at cold grey dawn; thin smoke, minimal fire",
+      "action": "He drives his sword two-handed down through the dragon's skull and it goes still",
+      "cameraFraming": "wide",
+      "cameraMovement": "push-in",
+      "lensIntention": "anamorphic 35mm, heroic, grounded",
+      "lighting": "cold grey dawn, naturalistic, thin smoke",
+      "emotionalIntention": "the conquering climax — exhausted, hard-won triumph",
+      "temporalProgression": "he drives the blade down through the skull; the beast shudders and stills beneath him",
+      "continuityConstraints": [
+        "same man (Darius), battered bronze scale armor, notched sword",
+        "grounded real weight + impact, blood and grime",
+        "2.39 letterbox, teal+amber grade, minimal motivated fire"
+      ],
+      "referenceAssets": ["darius", "notched-sword", "the-dragon"],
+      "startStateRef": "dragon=alive-revealed",
+      "endStateRef": "dragon=slain",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": false,
+        "sfx": ["roar", "blade through bone", "the beast falls still"],
+        "silence": false,
+        "note": "native audio discarded; score to the track"
+      },
+      "model": {
+        "provider": "minimax",
+        "modelId": "MiniMax-Hailuo-02",
+        "rationale": "MiniMax Hailuo-02 for grounded, photoreal conquering climax (cap-compliant $0.25/s, Brian's subscription)",
+        "estCostUsd": 1.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal, grounded dragon (HotD-grade, not cartoon)",
+        "real impact + weight",
+        "minimal motivated fire — NO floating people, NO fire for no reason"
+      ],
+      "veoPrompt": "A battle-worn warrior stands atop a colossal fallen dragon on scorched rock, chest heaving, and slowly raises his sword overhead in triumph as cold grey dawn light breaks; the vast beast lies still beneath him, one great wing draped across the ground; grounded and epic, real scale and weight; thin smoke rising, minimal fire; a slow heroic push-in.",
+      "useHeroAsFirstFrame": false
+    },
+    {
+      "id": "b1",
+      "sceneId": "s2",
+      "index": 6,
+      "durationSec": 8,
+      "subject": "The hero at the front of his massed army, still before the charge (cold open)",
+      "environment": "A vast army massed on a muddy ridge at cold grey dawn; drifting rain, heavy banners, overcast steel-grey, minimal fire — no dragon",
+      "action": "He grips his sword and fixes his gaze on the enemy line, utterly still before the storm",
+      "cameraFraming": "establishing",
+      "cameraMovement": "push-in",
+      "lensIntention": "anamorphic 35mm, wide, deep focus",
+      "lighting": "cold grey dawn, overcast, naturalistic",
+      "emotionalIntention": "grim resolve; the held breath before battle (plot: cold open)",
+      "temporalProgression": "a slow wide push-in settles on the still hero as the army waits behind him",
+      "continuityConstraints": [
+        "same man (Darius), battered bronze scale armor, notched sword",
+        "grounded, epic scale",
+        "2.39 letterbox, teal+amber grade, NO dragon, minimal fire"
+      ],
+      "referenceAssets": ["darius", "notched-sword", "bronze-scale-mail"],
+      "startStateRef": "pre-charge",
+      "endStateRef": "pre-charge",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": false,
+        "sfx": ["cold wind", "distant war drums", "rain"],
+        "silence": false,
+        "note": "native audio discarded; score to the track"
+      },
+      "model": {
+        "provider": "fal",
+        "modelId": "bytedance/seedance-2.5/text-to-video",
+        "rationale": "Seedance 2.5 for epic massed-army scale + atmospheric depth (its strength); no dragon (dodges its copyright checker), no gore (dodges its content checker)",
+        "estCostUsd": 2.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "epic grounded scale, real crowd + atmospheric depth",
+        "no dragon, no gore, minimal fire"
+      ],
+      "veoPrompt": "A lone battle-worn warrior in battered bronze scale armor stands at the front of a vast silent army massed on a muddy ridge at cold grey dawn; rain drifts, breath steams, heavy banners hang; he grips his notched sword and fixes his gaze on the enemy line across the field, utterly still before the storm; a slow wide push-in; grounded, epic scale, photoreal, overcast steel-grey, minimal fire.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": true
+    },
+    {
+      "id": "b2",
+      "sceneId": "s2",
+      "index": 7,
+      "durationSec": 8,
+      "subject": "The hero leads the army's charge across the battlefield",
+      "environment": "A wide muddy battlefield, cold grey dawn, rain and distant smoke, snapping banners — no dragon",
+      "action": "He raises his sword with a roar and the whole army surges forward behind him",
+      "cameraFraming": "wide",
+      "cameraMovement": "tracking",
+      "lensIntention": "anamorphic 35mm, sweeping, slight low angle",
+      "lighting": "cold grey dawn, overcast, naturalistic",
+      "emotionalIntention": "surging fury and momentum (plot: escalation)",
+      "temporalProgression": "sword up, roar, the tide of soldiers breaks forward as the camera sweeps alongside",
+      "continuityConstraints": [
+        "same man (Darius), battered bronze scale armor, notched sword",
+        "massive grounded scale",
+        "2.39 letterbox, teal+amber grade, NO dragon, minimal fire"
+      ],
+      "referenceAssets": ["darius", "notched-sword", "bronze-scale-mail"],
+      "startStateRef": "charge",
+      "endStateRef": "charge",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": false,
+        "sfx": ["war cry", "thunder of boots", "snapping banners"],
+        "silence": false,
+        "note": "native audio discarded; score to the track"
+      },
+      "model": {
+        "provider": "fal",
+        "modelId": "bytedance/seedance-2.5/text-to-video",
+        "rationale": "Seedance 2.5 for the massive charging-army scale (its strength)",
+        "estCostUsd": 2.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "huge grounded scale, a real tide of soldiers",
+        "no dragon, no gore, minimal fire"
+      ],
+      "veoPrompt": "A battle-worn warrior raises his sword with a roar and a vast army surges forward behind him across a muddy battlefield at cold grey dawn, a tide of shields and spears; mud flies, banners snap, rain streaks; a sweeping tracking shot alongside the charge; grounded, massive scale, photoreal, grey overcast, distant smoke, minimal fire.",
+      "useHeroAsFirstFrame": false
+    },
+    {
+      "id": "b3",
+      "sceneId": "s2",
+      "index": 8,
+      "durationSec": 8,
+      "subject": "The hero presses forward through the thick of the melee",
+      "environment": "The churning heart of the battle, soldiers all around, rain and mud, grey overcast — no dragon",
+      "action": "He pushes forward through a sea of soldiers, shields crashing and spears thrusting around him",
+      "cameraFraming": "medium",
+      "cameraMovement": "handheld",
+      "lensIntention": "anamorphic 35mm, handheld, visceral",
+      "lighting": "grey overcast, naturalistic, chaotic",
+      "emotionalIntention": "relentless struggle at the climax (plot: climax)",
+      "temporalProgression": "he shoulders through the crush, never stopping, the chaos readable around him",
+      "continuityConstraints": [
+        "same man (Darius), battered bronze scale armor, notched sword",
+        "visceral but readable combat, no gore",
+        "2.39 letterbox, teal+amber grade, NO dragon"
+      ],
+      "referenceAssets": ["darius", "notched-sword", "bronze-scale-mail"],
+      "startStateRef": "clash",
+      "endStateRef": "clash",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": false,
+        "sfx": ["clash of steel", "shields crashing", "battle roar"],
+        "silence": false,
+        "note": "native audio discarded; score to the track"
+      },
+      "model": {
+        "provider": "fal",
+        "modelId": "bytedance/seedance-2.5/text-to-video",
+        "rationale": "Seedance 2.5 for dense, readable crowd combat",
+        "estCostUsd": 2.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "dense readable melee, real crowd",
+        "no dragon, no gore, minimal fire"
+      ],
+      "veoPrompt": "In the thick of the battle a battle-worn warrior presses forward through a churning sea of soldiers, shields crashing and spears thrusting around him, relentless and unstoppable; handheld, visceral, chaotic but readable; rain, mud, grit; grounded, photoreal, grey overcast, no fire.",
+      "useHeroAsFirstFrame": false
+    },
+    {
+      "id": "b4",
+      "sceneId": "s5",
+      "index": 9,
+      "durationSec": 8,
+      "subject": "The hero stands triumphant over the won battlefield",
+      "environment": "Atop a rise on the won battlefield at breaking dawn; tattered banners, thin smoke, his roaring army behind — no dragon",
+      "action": "He raises his sword overhead in triumph as his surviving army roars behind him",
+      "cameraFraming": "wide",
+      "cameraMovement": "push-in",
+      "lensIntention": "anamorphic 35mm, heroic low angle",
+      "lighting": "breaking dawn, cool light warming, naturalistic",
+      "emotionalIntention": "hard-won triumph — the conquering (plot: earned payoff)",
+      "temporalProgression": "sword rises overhead, the army's roar swells, dawn breaks behind him",
+      "continuityConstraints": [
+        "same man (Darius), battered bronze scale armor, notched sword",
+        "grounded epic triumph",
+        "2.39 letterbox, teal+amber grade, NO dragon, thin smoke only"
+      ],
+      "referenceAssets": ["darius", "notched-sword", "bronze-scale-mail"],
+      "startStateRef": "victory",
+      "endStateRef": "victory",
+      "transition": "cut",
+      "audio": {
+        "dialogue": false,
+        "music": false,
+        "sfx": ["army roar", "wind", "distant horn"],
+        "silence": false,
+        "note": "native audio discarded; score to the track — lands on a triumphant lyric"
+      },
+      "model": {
+        "provider": "fal",
+        "modelId": "bytedance/seedance-2.5/text-to-video",
+        "rationale": "Seedance 2.5 for the epic triumph + crowd scale (payoff)",
+        "estCostUsd": 2.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "epic grounded triumph, roaring crowd behind",
+        "no dragon, no gore, thin smoke only"
+      ],
+      "veoPrompt": "A battle-worn warrior stands atop a rise on the won battlefield, sword raised overhead in triumph, as his surviving army roars and raises their weapons behind him; tattered banners against a breaking dawn sky, thin smoke; a slow heroic low-angle push-in; grounded, epic, photoreal, hard-won victory.",
+      "useHeroAsFirstFrame": false,
+      "seedanceRef": true
+    },
+    {
+      "id": "c1",
+      "sceneId": "s1",
+      "index": 10,
+      "durationSec": 8,
+      "subject": "The warrior marches alone through a smoking, war-torn battlefield",
+      "environment": "A war-torn battlefield at grey dawn, tattered banners, distant soldiers in the haze, no dragon on screen",
+      "action": "He marches forward through the smoke, boots in the mud, soldiers behind him in the fog",
+      "cameraFraming": "medium",
+      "cameraMovement": "tracking",
+      "lensIntention": "anamorphic 35mm, tracking",
+      "lighting": "grey dawn, overcast, smoky",
+      "emotionalIntention": "lone resolve; the long march to the beast",
+      "temporalProgression": "he advances steadily as the camera tracks beside him",
+      "continuityConstraints": [
+        "same warrior (hero pack), battered bronze scale armor, notched sword",
+        "grounded, many soldiers deep in fog"
+      ],
+      "referenceAssets": ["darius", "bronze-scale-mail", "notched-sword"],
+      "transition": "cut",
+      "model": {
+        "provider": "fal",
+        "modelId": "bytedance/seedance-2.5/reference-to-video",
+        "rationale": "Seedance ref-to-video; hero locked to the reference pack",
+        "estCostUsd": 2.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal, grounded",
+        "character matches the hero pack"
+      ],
+      "veoPrompt": "A lone warrior in battered bronze scale armor marches through a smoking, war-torn battlefield at grey dawn, tattered banners and distant soldiers behind him in the haze; a slow tracking shot beside him, boots in the mud; grounded, cinematic, soldiers deep in the fog.",
+      "seedanceRef": true
+    },
+    {
+      "id": "c2",
+      "sceneId": "s1",
+      "index": 11,
+      "durationSec": 8,
+      "subject": "An enormous winged shadow sweeps across the army (the dragon, oblique)",
+      "environment": "A vast army on a muddy field under grey dawn; the dragon itself stays OUT of frame — only its colossal shadow",
+      "action": "A huge winged shadow races across the ground and the soldiers, who flinch and look up",
+      "cameraFraming": "wide",
+      "cameraMovement": "drone",
+      "lensIntention": "anamorphic, high wide",
+      "lighting": "grey dawn darkening as the shadow passes",
+      "emotionalIntention": "dread; the unseen beast's scale",
+      "temporalProgression": "the shadow sweeps across the whole army, darkening the field",
+      "continuityConstraints": [
+        "the DRAGON stays off-screen — only its shadow + the wind of its passing",
+        "no dragon body visible (dodges Seedance copyright)",
+        "grounded, epic"
+      ],
+      "referenceAssets": ["the-dragon"],
+      "transition": "cut",
+      "model": {
+        "provider": "fal",
+        "modelId": "bytedance/seedance-2.5/text-to-video",
+        "rationale": "Seedance epic scale; dragon oblique (shadow only) to pass the copyright checker",
+        "estCostUsd": 2.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "only the shadow — never the dragon body",
+        "epic grounded scale, real crowd reaction"
+      ],
+      "veoPrompt": "An enormous winged shadow sweeps across a vast army and the muddy ground, blotting out the grey dawn light; soldiers look up and flinch as the darkness races over them; the beast itself stays entirely out of frame — only its colossal shadow and the wind of its passing; grounded, epic, ominous.",
+      "seedanceRef": false
+    },
+    {
+      "id": "c3",
+      "sceneId": "s2",
+      "index": 12,
+      "durationSec": 8,
+      "subject": "Extreme close-up of the warrior's grim rain-soaked face",
+      "environment": "In the battle haze, distant firelight flickering, ash drifting",
+      "action": "He holds his gaze and exhales once, firelight in his eyes",
+      "cameraFraming": "extreme-close-up",
+      "cameraMovement": "push-in",
+      "lensIntention": "85mm, very shallow",
+      "lighting": "distant fire rim, grey key, rain",
+      "emotionalIntention": "cold focus before the charge",
+      "temporalProgression": "a single slow breath as the camera pushes in",
+      "continuityConstraints": [
+        "same warrior face (hero pack), human eyes",
+        "photoreal skin + micro-expression"
+      ],
+      "referenceAssets": ["darius"],
+      "transition": "cut",
+      "model": {
+        "provider": "fal",
+        "modelId": "bytedance/seedance-2.5/reference-to-video",
+        "rationale": "Seedance ref-to-video for a consistent hero close-up",
+        "estCostUsd": 2.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "photoreal micro-expression",
+        "face matches the hero pack",
+        "human eyes"
+      ],
+      "veoPrompt": "Extreme close-up of the warrior's grim, rain-soaked face, jaw set, distant firelight flickering in his eyes, ash drifting past; he exhales once; a slow push-in; photoreal skin and true micro-expression.",
+      "seedanceRef": true
+    },
+    {
+      "id": "c4",
+      "sceneId": "s2",
+      "index": 13,
+      "durationSec": 8,
+      "subject": "Sweeping aerial over the massive army advancing",
+      "environment": "A scarred grey valley toward a distant burning horizon, endless ranks, drifting smoke",
+      "action": "The army advances in endless ranks across the valley",
+      "cameraFraming": "establishing",
+      "cameraMovement": "drone",
+      "lensIntention": "anamorphic, high aerial",
+      "lighting": "grey overcast, distant fire glow",
+      "emotionalIntention": "awe at the scale of the war",
+      "temporalProgression": "the drone sweeps over the advancing host toward the burning horizon",
+      "continuityConstraints": [
+        "epic grounded scale, endless real ranks",
+        "no dragon body (distant glow only)"
+      ],
+      "referenceAssets": [],
+      "transition": "cut",
+      "model": {
+        "provider": "fal",
+        "modelId": "bytedance/seedance-2.5/text-to-video",
+        "rationale": "Seedance peerless for massive aerial army scale",
+        "estCostUsd": 2.5,
+        "dryRun": false
+      },
+      "qualityConstraints": ["huge grounded scale", "real endless ranks"],
+      "veoPrompt": "A sweeping aerial drone shot high over a massive army advancing across a scarred grey valley toward a distant burning horizon, banners and spears in endless ranks, smoke drifting; epic grounded scale, photoreal.",
+      "seedanceRef": false
+    },
+    {
+      "id": "c5",
+      "sceneId": "s3",
+      "index": 14,
+      "durationSec": 8,
+      "subject": "The warrior charges sword-first into the battle",
+      "environment": "The heart of the battle, soldiers clashing, mud and rain",
+      "action": "He charges forward into the clash, sword leading, relentless",
+      "cameraFraming": "medium",
+      "cameraMovement": "tracking",
+      "lensIntention": "anamorphic, fast tracking",
+      "lighting": "grey overcast, chaotic",
+      "emotionalIntention": "unstoppable heroic aggression",
+      "temporalProgression": "he drives into the melee without slowing, camera racing with him",
+      "continuityConstraints": [
+        "same warrior (hero pack), bronze scale armor, notched sword",
+        "grounded readable action, no gore"
+      ],
+      "referenceAssets": ["darius", "notched-sword"],
+      "transition": "cut",
+      "model": {
+        "provider": "fal",
+        "modelId": "bytedance/seedance-2.5/reference-to-video",
+        "rationale": "Seedance ref-to-video; consistent hero in action",
+        "estCostUsd": 2.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "grounded visceral action, no gore",
+        "character matches hero pack"
+      ],
+      "veoPrompt": "The warrior charges sword-first into the heart of the battle, soldiers clashing around him, mud and rain flying, relentless and unstoppable; a fast tracking shot alongside him; grounded, visceral, readable action, no gore.",
+      "seedanceRef": true
+    },
+    {
+      "id": "c6",
+      "sceneId": "s3",
+      "index": 15,
+      "durationSec": 8,
+      "subject": "A wall of dragonfire rolls across the far battlefield (fire motivated, dragon oblique)",
+      "environment": "The far end of the battlefield; the fire's source stays off-screen",
+      "action": "A towering wall of fire rolls across the field as soldiers scatter before it",
+      "cameraFraming": "wide",
+      "cameraMovement": "locked-off",
+      "lensIntention": "anamorphic, wide",
+      "lighting": "roaring firelight against grey",
+      "emotionalIntention": "terror at the beast's power",
+      "temporalProgression": "the wall of flame sweeps forward; silhouetted soldiers scatter",
+      "continuityConstraints": [
+        "the fire's SOURCE (dragon) stays off-screen — only the flame + smoke",
+        "real roaring fire, grounded, terrifying scale"
+      ],
+      "referenceAssets": ["the-dragon"],
+      "transition": "cut",
+      "model": {
+        "provider": "fal",
+        "modelId": "bytedance/seedance-2.5/text-to-video",
+        "rationale": "Seedance for epic fire; dragon oblique (off-screen source)",
+        "estCostUsd": 2.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "real roaring fire + smoke",
+        "dragon never shown — only its fire"
+      ],
+      "veoPrompt": "A towering wall of dragonfire rolls across the far end of the battlefield from beyond the frame, soldiers silhouetted and scattering before it; the fire's source stays off-screen; real roaring flame and billowing smoke; grounded, terrifying scale.",
+      "seedanceRef": false
+    },
+    {
+      "id": "c7",
+      "sceneId": "s3",
+      "index": 16,
+      "durationSec": 8,
+      "subject": "The warrior mid-swing in the churning melee",
+      "environment": "In the thick of the clash, shields and spears, rain",
+      "action": "He swings through the melee, teeth bared with effort, shields crashing around him",
+      "cameraFraming": "medium",
+      "cameraMovement": "handheld",
+      "lensIntention": "anamorphic, handheld",
+      "lighting": "grey overcast, rain on the lens",
+      "emotionalIntention": "relentless struggle",
+      "temporalProgression": "he fights through the crush, cuts readable, never stopping",
+      "continuityConstraints": [
+        "same warrior (hero pack), bronze scale armor, notched sword",
+        "visceral readable, no gore"
+      ],
+      "referenceAssets": ["darius", "notched-sword"],
+      "transition": "cut",
+      "model": {
+        "provider": "fal",
+        "modelId": "bytedance/seedance-2.5/reference-to-video",
+        "rationale": "Seedance ref-to-video; consistent hero in the melee",
+        "estCostUsd": 2.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "grounded readable combat, no gore",
+        "character matches hero pack"
+      ],
+      "veoPrompt": "The warrior mid-swing in the churning melee, shields and spears crashing around him, rain streaking the frame, teeth bared with effort; handheld, visceral, in the thick of it, no gore.",
+      "seedanceRef": true
+    },
+    {
+      "id": "c8",
+      "sceneId": "s4",
+      "index": 17,
+      "durationSec": 8,
+      "subject": "A colossal fallen form in the distance (the slain dragon, oblique)",
+      "environment": "The ruined battlefield through drifting smoke at dawn; the beast half-seen in silhouette far off",
+      "action": "Weary soldiers lower their weapons and stare at the vast fallen shape in the smoke",
+      "cameraFraming": "wide",
+      "cameraMovement": "push-in",
+      "lensIntention": "anamorphic, wide",
+      "lighting": "grey dawn, heavy smoke",
+      "emotionalIntention": "awe; the beast is defeated",
+      "temporalProgression": "a slow push-in past the soldiers toward the distant fallen form",
+      "continuityConstraints": [
+        "the dragon is DISTANT + half-seen in silhouette/smoke (oblique, dodges copyright)",
+        "grounded, awe, no gore"
+      ],
+      "referenceAssets": ["the-dragon"],
+      "transition": "cut",
+      "model": {
+        "provider": "fal",
+        "modelId": "bytedance/seedance-2.5/text-to-video",
+        "rationale": "Seedance for the awe of the aftermath; dragon oblique (distant silhouette)",
+        "estCostUsd": 2.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "dragon only distant + half-seen in smoke",
+        "grounded, real crowd awe"
+      ],
+      "veoPrompt": "In the far distance through drifting smoke, a colossal fallen form lies still across the ruined battlefield — vast and dark, half-seen in silhouette — as weary soldiers lower their weapons and stare; grounded, awe, the beast defeated yet oblique.",
+      "seedanceRef": false
+    },
+    {
+      "id": "c9",
+      "sceneId": "s5",
+      "index": 18,
+      "durationSec": 8,
+      "subject": "A beautiful woman walks forward through the victorious ranks (grounded)",
+      "environment": "The won battlefield at dawn, soldiers parting, banners behind",
+      "action": "She walks forward through the ranks, grounded, soldiers parting before her",
+      "cameraFraming": "medium",
+      "cameraMovement": "tracking",
+      "lensIntention": "anamorphic, elegant tracking",
+      "lighting": "breaking dawn, warm",
+      "emotionalIntention": "reverent; beauty answering the victory",
+      "temporalProgression": "she advances through the parting ranks toward the hero, feet on the earth",
+      "continuityConstraints": [
+        "a beautiful woman, GROUNDED (walking, feet on the earth, NEVER floating), dignified, never exploitative, flowing deep-red robes",
+        "grounded, elegant"
+      ],
+      "referenceAssets": [],
+      "transition": "cut",
+      "model": {
+        "provider": "fal",
+        "modelId": "bytedance/seedance-2.5/text-to-video",
+        "rationale": "Seedance for an elegant grounded crowd walk",
+        "estCostUsd": 2.5,
+        "dryRun": false
+      },
+      "qualityConstraints": [
+        "beautiful + dignified + GROUNDED (never floating)",
+        "real parting crowd"
+      ],
+      "veoPrompt": "A beautiful woman in flowing deep-red robes walks forward through the ranks of the victorious army on the won battlefield at dawn, dignified and grounded — feet on the earth, never floating — soldiers parting before her, banners behind; cinematic, elegant, reverent.",
+      "seedanceRef": false
+    }
+  ],
+  "budget": { "maxUsd": 40, "spentUsd": 0, "requireApproval": false },
+  "qualityAcceptance": [
+    "Hyper-real: convincing on a paused frame AND in motion",
+    "HBO anamorphic 2.39, teal+amber grade, fine grain",
+    "Lead is a MAN (matches the song's masculine energy); ONE consistent warrior (Darius) across every shot",
+    "Any women appear GROUNDED (standing/walking, NEVER floating/levitating) at the victorious moments — dignified, powerful, never exploitative",
+    "ACTION highlighted (charge/climb/kill); fire ONLY when motivated, never for no reason",
+    "Theme reads: perseverance, adaptability, self-mastery",
+    "No superimposed holograms/HUD/overlays — all photoreal; his eyes stay human until the final mastery",
+    "Score to the original 4:15 track; Veo native audio discarded"
+  ]
+}

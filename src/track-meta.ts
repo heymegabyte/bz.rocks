@@ -1,5 +1,8 @@
 import type { Album, Track } from './types';
-import { ALBUMS, ALBUM_BY_ID, TRACKS, TRACK_BY_ID } from './data';
+import { ALBUMS, ALBUM_BY_ID, TRACKS, TRACK_BY_ID, SPOTIFY_ARTIST_URL } from './data';
+// Lyrics moved out of data.ts (LCP split) — the Worker imports them eagerly here
+// for per-route SEO/OG (server bundle size is irrelevant); the client lazy-loads.
+import { STATIC_LYRICS } from './lyrics-static';
 import { TRACK_DURATIONS } from './durations';
 import merchSuite from '../public/merch/suite.json';
 
@@ -52,7 +55,7 @@ function merchItemListJsonLd(): object {
   };
 }
 
-const SITE_ORIGIN = 'https://music.megabyte.space';
+const SITE_ORIGIN = 'https://bz.rocks';
 const ARTIST = 'bZ';
 
 /** Whole seconds → ISO-8601 duration (e.g. 180 → "PT3M0S") for schema.org. */
@@ -150,7 +153,53 @@ function cleanQuotes(s: string): string {
   return s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
 }
 
-function pickDescription(candidates: string[]): string {
+/** Strip markdown heading/emphasis tokens from a lyric line so it reads as
+ * plain prose inside a meta description, hook sentence, or SEO blockquote.
+ * Lyrics in src/data.ts carry a leading "# Title" line and "**[Section]**"
+ * markers; without this those leak raw markdown ("# Two Friends…") straight
+ * into the rendered <meta description> + OG/Twitter cards. */
+function cleanLyricLine(line: string): string {
+  return cleanQuotes(line)
+    .replace(/^#+\s*/, '')
+    .replace(/\*\*/g, '')
+    .replace(/[*_`]/g, '')
+    .trim();
+}
+
+/** A lyric line that is structure, not a sung line: the markdown title heading
+ * ("# …") or a section marker ("[Intro]", "**[Chorus]**"). Never quote one of
+ * these as the song's hook in a description. */
+function isStructuralLyric(line: string): boolean {
+  const raw = line.trim();
+  if (!raw) return true;
+  if (raw.startsWith('#')) return true;
+  return /^\[.*\]$/.test(cleanLyricLine(raw));
+}
+
+/** First n actually-sung lyric lines — markdown-stripped and de-punctuated,
+ * skipping headings + section markers — i.e. the real opening/hook of the
+ * song rather than "# Title" or "[Intro — Haunting Synths]". */
+export function firstSungLines(track: Track, n: number): string[] {
+  const out: string[] = [];
+  for (const line of STATIC_LYRICS[track.id] ?? []) {
+    if (isStructuralLyric(line)) continue;
+    // Callers re-wrap the line in quotes ("…"), so strip the line's own quotes
+    // (else "…" lyrics double up) and any trailing terminal punctuation.
+    const cleaned = cleanLyricLine(line)
+      .replace(/"/g, '')
+      // Strip a leading dialogue/list dash or bullet ("- Brother…" → "Brother…")
+      // so the quoted hook reads clean in meta descriptions + AI grounding.
+      .replace(/^[-–—•*·]+\s*/, '')
+      .replace(/[.,;:?!…]+$/, '')
+      .trim();
+    if (!cleaned) continue;
+    out.push(cleaned);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
+function pickDescription(candidates: string[], padder = 'Hard but holy.'): string {
   const inRange = candidates.find(c => c.length >= 120 && c.length <= 156);
   if (inRange) return inRange;
   const closest = candidates.reduce((best, c) => {
@@ -158,28 +207,39 @@ function pickDescription(candidates: string[]): string {
     const cDist = Math.abs(c.length - 138);
     return cDist < bestDist ? c : best;
   }, candidates[0]);
-  return clampLen(closest, 120, 156, 'bZ.');
+  // Pad short candidates (one-word lyric openers like "God." / "Slim.") with a
+  // meaningful phrase — the album tagline — never a comical "bZ. bZ. bZ." run.
+  return clampLen(closest, 120, 156, padder);
 }
 
 function trackDescription(track: Track, album: Album): string {
-  const firstLine = cleanQuotes(track.lyrics[0] || '').replace(/\.$/, '');
-  const secondLine = cleanQuotes(track.lyrics[1] || '').replace(/\.$/, '');
-  return pickDescription([
-    `${track.title} by bZ on ${album.name}: "${firstLine}." ${album.tagline}.`,
-    `bZ — ${track.title} (${album.name}). "${firstLine}." Hustle gospel, hard but holy.`,
-    `${track.title} (bZ · ${album.name}): "${firstLine}." "${secondLine}."`,
-    `${track.title} on ${album.name} by bZ. "${firstLine}." Cyan-flag hustle gospel.`,
-    `bZ presents ${track.title} from ${album.name}: ${album.tagline}. "${firstLine}."`
-  ]);
+  const [firstLine = track.title, secondLine = ''] = firstSungLines(track, 2);
+  return pickDescription(
+    [
+      `${track.title} by bZ on ${album.name}: "${firstLine}." ${album.tagline}.`,
+      `bZ — ${track.title} (${album.name}). "${firstLine}." Hustle gospel, hard but holy.`,
+      `${track.title} (bZ · ${album.name}): "${firstLine}." "${secondLine}."`,
+      `${track.title} on ${album.name} by bZ. "${firstLine}." Cyan-flag hustle gospel.`,
+      `bZ presents ${track.title} from ${album.name}: ${album.tagline}. "${firstLine}."`
+    ],
+    // Padder for too-short candidates — the album DESCRIPTION only (not the
+    // tagline): several candidates already lead with the tagline, so padding
+    // with "tagline. description" duplicated it ("The flagship gospel of bZ."
+    // twice) in the rendered <meta description>.
+    album.description
+  );
 }
 
 function albumDescription(album: Album): string {
-  return pickDescription([
-    `${album.name} by bZ. ${album.tagline}. ${album.description}`,
-    `bZ — ${album.name}: ${album.tagline}. ${album.description}`,
-    `${album.name} (${album.tagline}) — bZ. ${album.description}`,
-    `${album.name} by bZ: ${album.description}`
-  ]);
+  return pickDescription(
+    [
+      `${album.name} by bZ. ${album.tagline}. ${album.description}`,
+      `bZ — ${album.name}: ${album.tagline}. ${album.description}`,
+      `${album.name} (${album.tagline}) — bZ. ${album.description}`,
+      `${album.name} by bZ: ${album.description}`
+    ],
+    `${album.tagline}. ${album.description}`
+  );
 }
 
 const escapeHtml = (s: string) =>
@@ -212,7 +272,8 @@ function siblingAlbumLinks(excludeId?: string, limit = 5): string {
 
 function buildTrackBody(track: Track, album: Album): string {
   const wisdom = cleanQuotes(track.wisdom).trim();
-  const lyrics = track.lyrics.map(cleanQuotes).filter(Boolean);
+  const lyrics = (STATIC_LYRICS[track.id] ?? []).map(cleanLyricLine).filter(Boolean);
+  const hookLine = firstSungLines(track, 1)[0] || track.title;
   const stanza1 = lyrics.slice(0, 4).map(escapeHtml).join('<br/>');
   const stanza2 = lyrics.slice(4, 8).map(escapeHtml).join('<br/>');
   const stanza3 = lyrics.slice(8, 12).map(escapeHtml).join('<br/>');
@@ -226,7 +287,7 @@ function buildTrackBody(track: Track, album: Album): string {
   );
   parts.push(`<h2>What the song is about</h2>`);
   parts.push(
-    `<p>The hook lands on the line "${escapeHtml(lyrics[0] || track.title)}." It plays like a ${escapeHtml(track.vibe)} sermon set to a drum machine — bZ's signature where the bar is the prayer and the prayer is the bar. The wisdom behind the track is short and sharp: <em>${escapeHtml(wisdom)}</em></p>`
+    `<p>The hook lands on the line "${escapeHtml(hookLine)}." It plays like a ${escapeHtml(track.vibe)} sermon set to a drum machine — bZ's signature where the bar is the prayer and the prayer is the bar. The wisdom behind the track is short and sharp: <em>${escapeHtml(wisdom)}</em></p>`
   );
   if (stanza1) {
     parts.push(`<h2>Opening verse</h2>`);
@@ -250,7 +311,7 @@ function buildTrackBody(track: Track, album: Album): string {
   }
   parts.push(`<h2>More from bZ</h2>`);
   parts.push(
-    `<p>Other records from the same catalog: ${otherAlbumLinks || ''}. Every album is part of one long arc — hustle gospel, soup-kitchen liturgy, cyan-flag prophecy. The full discography lives at <a href="${SITE_ORIGIN}/">music.megabyte.space</a>. New drops are mirrored to Spotify, Apple Music, YouTube Music, and Tidal via DistroKid as soon as each cut is mastered.</p>`
+    `<p>Other records from the same catalog: ${otherAlbumLinks || ''}. Every album is part of one long arc — hustle gospel, soup-kitchen liturgy, cyan-flag prophecy. The full discography lives at <a href="${SITE_ORIGIN}/">bz.rocks</a>. New drops are mirrored to Spotify, Apple Music, YouTube Music, and Tidal via DistroKid as soon as each cut is mastered.</p>`
   );
   parts.push(`<h2>Credits</h2>`);
   parts.push(
@@ -316,7 +377,38 @@ function buildAlbumBody(album: Album): string {
   return html;
 }
 
+/** The bZ artist entity, reused as `byArtist` on every MusicRecording/MusicAlbum.
+ * `sameAs` carries ONLY the verified Spotify artist (resolved in src/data.ts) —
+ * a sameAs that 404s or points at the wrong artist HURTS entity resolution, so
+ * we never guess Apple/YouTube/Bandcamp artist URLs here. Mirrors index.html. */
+function artistEntity(): object {
+  return { '@type': 'MusicGroup', name: ARTIST, url: SITE_ORIGIN, sameAs: [SPOTIFY_ARTIST_URL] };
+}
+
+/** A schema.org ListenAction with cross-platform EntryPoint targets — this is
+ * what surfaces "Listen" buttons in Google's Knowledge Panel / music carousel.
+ * Only truthy targets are included (a track/album may have just Spotify), and
+ * the on-site URL is always first so the direct in-browser player is primary. */
+function listenAction(targets: Array<string | undefined>): object | undefined {
+  const urls = targets.filter((u): u is string => Boolean(u));
+  if (!urls.length) return undefined;
+  return {
+    '@type': 'ListenAction',
+    target: urls.map(u => ({
+      '@type': 'EntryPoint',
+      urlTemplate: u,
+      actionPlatform: [
+        'https://schema.org/DesktopWebPlatform',
+        'https://schema.org/MobileWebPlatform',
+        'https://schema.org/IOSPlatform',
+        'https://schema.org/AndroidPlatform'
+      ]
+    }))
+  };
+}
+
 function trackJsonLd(track: Track, album: Album, url: string): object[] {
+  const listen = listenAction([url, album.links?.spotify, album.links?.appleMusic]);
   return [
     {
       '@context': 'https://schema.org',
@@ -329,7 +421,8 @@ function trackJsonLd(track: Track, album: Album, url: string): object[] {
       ...(TRACK_DURATIONS[track.id] ? { duration: iso8601Duration(TRACK_DURATIONS[track.id]) } : {}),
       audio: `${SITE_ORIGIN}${track.file}`,
       embedUrl: `${SITE_ORIGIN}/embed/${track.id}`,
-      byArtist: { '@type': 'MusicGroup', name: ARTIST, url: SITE_ORIGIN },
+      byArtist: artistEntity(),
+      ...(listen ? { potentialAction: listen } : {}),
       inAlbum: {
         '@type': 'MusicAlbum',
         name: album.name,
@@ -366,6 +459,7 @@ function trackJsonLd(track: Track, album: Album, url: string): object[] {
 
 function albumJsonLd(album: Album, url: string): object[] {
   const tracks = album.trackIds.map(id => TRACK_BY_ID.get(id)).filter((t): t is Track => Boolean(t));
+  const listen = listenAction([url, album.links?.spotify, album.links?.appleMusic]);
   return [
     {
       '@context': 'https://schema.org',
@@ -374,7 +468,8 @@ function albumJsonLd(album: Album, url: string): object[] {
       url,
       image: albumOgImage(album),
       datePublished: album.releasedAt,
-      byArtist: { '@type': 'MusicGroup', name: ARTIST, url: SITE_ORIGIN },
+      byArtist: artistEntity(),
+      ...(listen ? { potentialAction: listen } : {}),
       description: album.description,
       numTracks: tracks.length,
       track: tracks.map((t, idx) => ({
@@ -466,11 +561,78 @@ export function albumSeo(album: Album): RouteSeo {
 // Without this, every content route served the homepage <title> to crawlers.
 const CONTENT_PAGES_SEO: Array<{ slug: string; title: string; description: string; og: string }> = [
   {
+    slug: 'blog',
+    title: 'bZ Journal — ideas behind the music',
+    description: 'Essays about the purpose, humanitarian impact, production craft, and technology behind bZ music.',
+    og: '/art/cover-reckless-grace.jpg'
+  },
+  {
+    slug: 'blog/reckless-grace-humanitarianism',
+    title: 'Reckless Grace: Mercy Without Borders',
+    description: 'How Reckless Grace turns humanitarian conviction into music and asks compassion to cross every border.',
+    og: '/art/cover-reckless-grace.jpg'
+  },
+  {
+    slug: 'blog/songs-built-in-conversation',
+    title: 'Songs Built in Conversation — bZ production process',
+    description: 'How bZ uses ChatGPT for lyrical development and Suno style direction while keeping human taste in command.',
+    og: '/art/cover-signals.jpg'
+  },
+  {
+    slug: 'blog/press-release-wake-up-alice',
+    title: 'Press Release — bZ releases Wake Up, Alice',
+    description:
+      'FOR IMMEDIATE RELEASE: Newark artist bZ releases Wake Up, Alice, a wonderland-noir gospel concept album, extending a multi-album hustle-gospel catalog. Hard but holy.',
+    og: '/art/cover-wake-up-alice.jpg'
+  },
+  {
+    slug: 'blog/a-million-overnight-release',
+    title: 'New Release — bZ: A Million Overnight (14-track hustle-gospel album)',
+    description:
+      'bZ drops A Million Overnight: 14 tracks of wake-up house, strategy rap, and cinematic gospel-trap about ascent, strategy, temptation, and surrender — “little by little, the beginning happened later.” Streaming at bz.rocks.',
+    og: '/art/cover-million-overnight.jpg'
+  },
+  {
+    slug: 'blog/ambrosia-release',
+    title: 'New Release — bZ: Ambrosia (Twelve Cravings for the Food of the Gods)',
+    description:
+      'bZ drops Ambrosia: 12 tracks of nectar-trap, electro-house, dark folk, and gospel-trap about hunger, hope, and a heart worth guarding — ending on Langston Hughes’ “Hold fast to dreams.” Streaming at bz.rocks.',
+    og: '/art/cover-ambrosia.jpg'
+  },
+  {
     slug: 'about',
     title: 'About bZ — Newark hustle-gospel artist, theology, process',
     description:
       'Brian Zalewski is bZ — solo hustle-gospel artist out of Newark, NJ. Bio, hard-but-holy theology, the 5-stage song-making process, how to support the studio, and how to connect.',
     og: '/og/og-about.jpg'
+  },
+  {
+    slug: 'world',
+    title: 'The World of bZ — the lore connecting the albums',
+    description:
+      'A guided tour of the bZ universe: the albums as chapters in release order, plus the recurring motifs that thread every drop — hustle-gospel, the Appeal to Ashton + Mila, border mercy, the throne of AI, the soup line, and Robert Greene beside Proverbs.',
+    og: FALLBACK_OG
+  },
+  {
+    slug: 'word',
+    title: "Today's Word — daily wisdom from the catalog",
+    description:
+      'One line of wisdom a day — a Robert Greene law, a scripture, or a hard-won truth pulled from a real bZ track, paired with the song it lives in and why. A new word every day.',
+    og: FALLBACK_OG
+  },
+  {
+    slug: 'links',
+    title: 'Listen Everywhere — every bZ album on every platform',
+    description:
+      'The one link to share: every bZ album with direct Spotify, Apple Music, YouTube Music, Tidal, and Amazon Music links where available, plus instant in-browser play.',
+    og: FALLBACK_OG
+  },
+  {
+    slug: 'downloads',
+    title: 'Your Downloads — offline library',
+    description:
+      'Manage the tracks saved to this device for offline listening: storage used, remove individual downloads, or clear them all. Downloads survive app updates.',
+    og: FALLBACK_OG
   },
   {
     slug: 'credits',
@@ -495,19 +657,56 @@ const CONTENT_PAGES_SEO: Array<{ slug: string; title: string; description: strin
   },
   {
     slug: 'privacy',
-    title: 'Privacy — music.megabyte.space',
+    title: 'Privacy — bz.rocks',
     description:
-      'How music.megabyte.space handles data: anonymous play/share counts, opt-in newsletter, Stripe checkout, privacy-aware analytics. No accounts, no ad trackers, no sale of data.',
+      'How bz.rocks handles data: anonymous play/share counts, opt-in newsletter, Stripe checkout, privacy-aware analytics. No accounts, no ad trackers, no sale of data.',
     og: FALLBACK_OG
   },
   {
     slug: 'terms',
-    title: 'Terms of Service — music.megabyte.space',
+    title: 'Terms of Service — bz.rocks',
     description:
       'Plain-English terms: stream freely for personal use, music + lyrics are © Brian Zalewski, merch via Stripe + Printful, licensing on request, no warranties.',
     og: FALLBACK_OG
   }
 ];
+
+// Press-release blog posts get a crawlable NewsArticle block (Google News /
+// rich-results eligibility + GEO). Dates are the album release dates — accurate,
+// never fabricated; add a slug here when a new release press post ships.
+const BLOG_RELEASE_DATES: Record<string, string> = {
+  'blog/a-million-overnight-release': '2026-12-14',
+  'blog/ambrosia-release': '2026-12-14',
+  'blog/press-release-wake-up-alice': '2026-10-18'
+};
+
+function newsArticleJsonLd(
+  headline: string,
+  description: string,
+  url: string,
+  image: string,
+  datePublished: string
+): object {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline,
+    description,
+    image,
+    datePublished,
+    dateModified: datePublished,
+    author: { '@type': 'MusicGroup', name: ARTIST, url: SITE_ORIGIN },
+    publisher: {
+      '@type': 'Organization',
+      name: 'bZ — bz.rocks',
+      url: SITE_ORIGIN,
+      logo: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/apple-touch-icon.png` }
+    },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+    articleSection: 'Music',
+    isPartOf: { '@type': 'Blog', name: 'bZ Journal', url: `${SITE_ORIGIN}/blog` }
+  };
+}
 
 function contentPageSeo(c: { slug: string; title: string; description: string; og: string }): RouteSeo {
   const path = `/${c.slug}`;
@@ -535,7 +734,11 @@ function contentPageSeo(c: { slug: string; title: string; description: string; o
         name: c.title,
         description,
         url,
-        isPartOf: { '@type': 'WebSite', name: 'bZ — music.megabyte.space', url: SITE_ORIGIN }
+        isPartOf: { '@type': 'WebSite', name: 'bZ — bz.rocks', url: SITE_ORIGIN },
+        // Speakable (#10 GEO): flag the answer heading for voice assistants +
+        // AI engines reading the page aloud — the seoBody leads with an <h1>
+        // that is the page's direct one-line answer ("About bZ …", "Press …").
+        speakable: { '@type': 'SpeakableSpecification', cssSelector: ['h1'] }
       },
       // Home > {Page} breadcrumb — parity with track/album routes, so Google can
       // render the hierarchy in search results.
@@ -548,9 +751,12 @@ function contentPageSeo(c: { slug: string; title: string; description: string; o
         ]
       },
       // The merch page gets a Product ItemList for shopping rich results.
-      ...(c.slug === 'merch' ? [merchItemListJsonLd()] : [])
+      ...(c.slug === 'merch' ? [merchItemListJsonLd()] : []),
+      ...(BLOG_RELEASE_DATES[c.slug]
+        ? [newsArticleJsonLd(c.title, description, url, ogImage, BLOG_RELEASE_DATES[c.slug])]
+        : [])
     ],
-    seoBody: `<h1>${c.title}</h1><p>${description}</p><p><a href="/">bZ — music.megabyte.space</a></p>`
+    seoBody: `<h1>${c.title}</h1><p>${description}</p><p><a href="/">bZ — bz.rocks</a></p>`
   };
 }
 

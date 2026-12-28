@@ -1,3 +1,7 @@
+# Worker SERVICE name — intentionally NOT renamed to bz-rocks. Secrets
+# (STRIPE_*, LISTMONK_API_TOKEN, VAPID_*, PUSH_ADMIN_TOKEN) + the KV/R2
+# bindings are bound to THIS service name; renaming would orphan them.
+# Invisible to users — the canonical domain is bz.rocks (routes below).
 name = "music-megabyte-space"
 account_id = "84fa0d1b16ff8086dd958c468ce7fd59"
 compatibility_date = "2025-04-01"
@@ -5,7 +9,13 @@ compatibility_date = "2025-04-01"
 compatibility_flags = ["nodejs_compat"]
 main = "worker/index.ts"
 
+# bz.rocks (apex) is the canonical origin. www.bz.rocks + the legacy hosts
+# (music.megabyte.space, bzmusic.win, www.bzmusic.win) stay bound to THIS
+# worker only so it can 301 them → https://bz.rocks. See LEGACY_HOSTS in
+# worker/index.ts. Keep all five until legacy inbound traffic drops to ~0.
 routes = [
+  { pattern = "bz.rocks", custom_domain = true },
+  { pattern = "www.bz.rocks", custom_domain = true },
   { pattern = "music.megabyte.space", custom_domain = true },
   { pattern = "bzmusic.win", custom_domain = true },
   { pattern = "www.bzmusic.win", custom_domain = true }
@@ -26,6 +36,9 @@ run_worker_first = true
 [vars]
 LISTMONK_URL = "https://listmonk.megabyte.space"
 LISTMONK_API_USER = "automation"
+# Kept as the existing subscriber-list IDENTITY — the worker finds the list
+# by this exact name. Renaming it would orphan every current subscriber into
+# a new empty list. Internal label only; never shown to users.
 LISTMONK_LIST_NAME = "music.megabyte.space"
 
 [[kv_namespaces]]
@@ -40,9 +53,18 @@ binding = "AI"
 # R2 bucket for full-fidelity Suno media (WAV + stems/MIDI zip + lyric video) —
 # too large for Worker Assets (25MB/file cap; ~14GB total across 109 songs). Served
 # via the worker's /media/* route with Range support. No PII (artist's own music).
-[[r2_buckets]]
-binding = "MEDIA"
-bucket_name = "music-megabyte-space-media"
+#
+# ⚠️ TEMPORARILY DISABLED 2026-10-24 — R2 is turned OFF on the Megabyte Labs
+# account (CF API code 10042 "Please enable R2 through the Cloudflare Dashboard"
+# from BOTH the Global API Key and CF_API_TOKEN_SCOPED → account-level, not auth).
+# With R2 down, `env.MEDIA.get()` was throwing a 1101 Worker exception on every
+# /media/*.mp4; the binding also blocks `wrangler deploy` (R2 binding validation).
+# Commenting it out lets the site deploy and makes /media return a graceful 503
+# ("media store unavailable", via the `if (!env.MEDIA)` guard) instead of 1101.
+# RE-ENABLE R2 in the CF dashboard (billing/subscription), then UNCOMMENT this.
+# [[r2_buckets]]
+# binding = "MEDIA"
+# bucket_name = "music-megabyte-space-media"
 
 [observability]
 enabled = true

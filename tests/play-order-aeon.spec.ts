@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 // Sequential-playback default + Aeon's Choice expander (up to 10).
 // Runs against PROD_URL (the deployed site) like the rest of the suite.
-const BASE = process.env.PROD_URL || 'https://music.megabyte.space';
+const BASE = process.env.PROD_URL || 'https://bz.rocks';
 
 // Mobile blocks autoplay -> the "tap to play" prompt (#autoplayPrompt) opens and
 // intercepts the transport. A real user taps it; dismiss it here before driving
@@ -14,7 +14,7 @@ async function dismissAutoplayPrompt(page: Page) {
 
 test.describe('default play order is sequential (album order, not AI ranking)', () => {
   test('Next advances to the next track in the album', async ({ page }) => {
-    // Reckless Grace album order: reckless-grace -> count-what-i-got -> nobody-beneath-us
+    // Reckless Grace album order: reckless-grace -> nobody-beneath-us -> luminous-love
     await page.goto(`${BASE}/reckless-grace/reckless-grace`, { waitUntil: 'domcontentloaded' });
     const np = page.locator('#transportNpTitle');
     await expect(np).toHaveText('Reckless Grace', { timeout: 15000 });
@@ -27,11 +27,11 @@ test.describe('default play order is sequential (album order, not AI ranking)', 
 
     await dismissAutoplayPrompt(page);
     await page.locator('#btnNext').click();
-    await expect(np).toHaveText('Count What I Got', { timeout: 15000 });
+    await expect(np).toHaveText('Nobody Beneath Us', { timeout: 15000 });
 
     await dismissAutoplayPrompt(page);
     await page.locator('#btnNext').click();
-    await expect(np).toHaveText('Nobody Beneath Us', { timeout: 15000 });
+    await expect(np).toHaveText('Luminous Love', { timeout: 15000 });
   });
 });
 

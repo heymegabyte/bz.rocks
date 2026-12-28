@@ -30,8 +30,16 @@ const SENTRY_DSN = (window.__SENTRY_DSN__ || '').trim();
 // We avoid the full SDK (60KB+) and ship a 15-line shim that posts the same
 // event envelope. The worker forwards to Sentry's ingest URL with the auth
 // header so the DSN never leaks to the client.
+const IGNORED_CLIENT_ERROR_RE =
+  /ResizeObserver loop (?:completed with undelivered notifications|limit exceeded)|Object Not Found Matching Id:\d+|Script error\.?/i;
+
+function shouldIgnoreClientError(message: unknown): boolean {
+  return typeof message === 'string' && IGNORED_CLIENT_ERROR_RE.test(message);
+}
+
 function reportError(payload: Record<string, unknown>) {
   if (!SENTRY_DSN) return;
+  if (shouldIgnoreClientError(payload.message)) return;
   try {
     fetch('/api/error', {
       method: 'POST',
@@ -77,6 +85,17 @@ window.addEventListener('unhandledrejection', e => {
 // pagehide. Uses the Web Performance API directly; web-vitals npm pkg would
 // be more accurate but adds 5KB and another dependency.
 const vitals: Record<string, number> = {};
+// Which element drove the worst interaction (INP) — so field attribution
+// (aggregated in GET /api/vitals) names the slow interaction, not just its value.
+let inpTarget = '';
+// Phase breakdown of the worst interaction + its event type. Lab proved single-
+// frame INP is unmeasurable in headless (noise swamps a ~100ms effect), so the
+// FIELD is the only source of truth for WHICH phase dominates — input-delay
+// (main thread busy at tap), processing (slow handler), or presentation (paint
+// competes, e.g. the canvas render). This is what tells us where to spend the
+// next fix + whether the viz interaction-yield moved the needle.
+let inpName = '';
+const inpPhase = { in: 0, proc: 0, pres: 0 };
 
 function pushVital(name: string, value: number) {
   vitals[name] = value;
@@ -88,7 +107,19 @@ function flushVitals() {
     navigator.sendBeacon?.(
       '/api/vitals',
       new Blob(
-        [JSON.stringify({ ...vitals, url: location.pathname, ua: navigator.userAgent, ts: Date.now() })],
+        [
+          JSON.stringify({
+            ...vitals,
+            inpt: inpTarget,
+            inpn: inpName,
+            inpd: inpPhase.in,
+            inpp: inpPhase.proc,
+            inpz: inpPhase.pres,
+            url: location.pathname,
+            ua: navigator.userAgent,
+            ts: Date.now()
+          })
+        ],
         { type: 'application/json' }
       )
     );
@@ -124,7 +155,48 @@ if ('PerformanceObserver' in window) {
     new PerformanceObserver(list => {
       let maxDur = vitals.inp || 0;
       for (const e of list.getEntries()) {
-        if (e.duration > maxDur) maxDur = e.duration;
+        if (e.duration <= maxDur) continue;
+        maxDur = e.duration;
+        // Phase breakdown of this (new worst) interaction. Event Timing exposes
+        // processingStart/End + startTime + duration; the three phases sum to the
+        // interaction's INP. presentation = time from handler-end to next paint.
+        const te = e as PerformanceEntry & { processingStart?: number; processingEnd?: number };
+        const ps = te.processingStart ?? e.startTime;
+        const pe = te.processingEnd ?? ps;
+        inpPhase.in = Math.round(ps - e.startTime);
+        inpPhase.proc = Math.round(pe - ps);
+        inpPhase.pres = Math.round(e.startTime + e.duration - pe);
+        inpName = (e.name || '').slice(0, 20);
+        // Record the element that drove the worst interaction (prefer id, then a
+        // data-aichat hook, then the first class, then the tag) — low-cardinality
+        // so /api/vitals can rank the slow interactions.
+        const raw = (e as PerformanceEntry & { target?: Element | null }).target;
+        if (raw) {
+          // The raw target is often a bare <span>/<svg> inside the real control,
+          // which labels as "span" (useless). Walk up to a MEANINGFUL element —
+          // an id, a data-aichat hook, a button/link/[role], or a known
+          // container — so the field attribution names the actual interaction.
+          const el =
+            (raw.closest?.(
+              '[id], [data-aichat], [data-act], button, a[href], [role="button"], [role="slider"], [role="option"], [role="tab"]'
+            ) as Element | null) || raw;
+          const aichat = el.getAttribute?.('data-aichat');
+          const act = el.getAttribute?.('data-act');
+          const role = el.getAttribute?.('role');
+          inpTarget = (
+            el.id
+              ? '#' + el.id
+              : aichat
+                ? 'aichat:' + aichat
+                : act
+                  ? 'act:' + act
+                  : role
+                    ? (el.tagName || '?').toLowerCase() + '[' + role + ']'
+                    : typeof el.className === 'string' && el.className
+                      ? '.' + el.className.split(/\s+/)[0]
+                      : (el.tagName || '?').toLowerCase()
+          ).slice(0, 40);
+        }
       }
       pushVital('inp', Math.round(maxDur));
     }).observe({ type: 'event', buffered: true, durationThreshold: 40 } as PerformanceObserverInit & {

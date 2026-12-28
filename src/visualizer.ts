@@ -266,6 +266,21 @@ type BokehItem = {
   alpha: number;
 };
 
+/**
+ * Should the visualizer SKIP its heavy draw() this frame to yield the main
+ * thread to a just-fired user interaction? Lab + field data on bz.rocks showed
+ * INP is ~100% PRESENTATION delay — the handler runs in ~0ms but the next paint
+ * is delayed ~110ms because the full-screen canvas render competes for the
+ * frame. Skipping a couple of ambient-background frames right after a tap/keydown
+ * lets the browser paint the interaction's result immediately (imperceptible on a
+ * 60fps background), then the viz resumes. Pure + one-shot: a single tap yields
+ * only for `yieldMs`, never forever, and never before the first interaction.
+ */
+export function vizShouldYield(now: number, lastInteraction: number, yieldMs: number): boolean {
+  if (lastInteraction <= 0) return false;
+  return now - lastInteraction < yieldMs;
+}
+
 export class Visualizer {
   private bg: HTMLCanvasElement;
   private bgCtx: CanvasRenderingContext2D;
@@ -298,6 +313,15 @@ export class Visualizer {
   private dprMin = this.isLowPower ? 1 : 1.25;
   private lastDprCheck = 0;
   private rafId: number | null = null;
+  // True while a near-opaque full-screen overlay covers the canvas — keeps the
+  // renderer paused across tab-visibility changes (see setOccluded).
+  private occluded = false;
+  // Timestamp (performance.now) of the most recent user interaction. The tick
+  // loop skips draw() for `interactionYieldMs` after it so the interaction's
+  // paint isn't blocked by a canvas frame (INP presentation-delay fix). 100ms
+  // ≈ 6 skipped ambient frames — below the notice threshold on a background.
+  private lastInteraction = 0;
+  private readonly interactionYieldMs = 100;
   private t0 = performance.now();
   private accent: [number, number, number] = [0, 229, 255];
   private mode: VizMode = 'starfield';
@@ -305,6 +329,10 @@ export class Visualizer {
   private manualCycleStarted = false;
   private beatArmed = false;
   private lastCycleAt = 0;
+  // Rising-edge latch for onset-driven cuts (#29): true while the engine is
+  // flagging a drop, so a scene cut fires once on the drop's ONSET, not every
+  // frame the drop persists.
+  private dropWasImminent = false;
   private fpsEMA = 60;
   private lastFrame = performance.now();
   private hudFreq = 0;
@@ -402,8 +430,20 @@ export class Visualizer {
     // on an offscreen canvas. Auto-resumes when visible.
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.stop();
-      else if (this.rafId === null) this.start();
+      else if (this.rafId === null && !this.occluded) this.start();
     });
+    // Interaction yield — record when the user acts so the tick loop can skip a
+    // few ambient frames and let the interaction's result paint unimpeded. Only
+    // the interaction START events (pointerdown / keydown) + the tap release
+    // (pointerup, where a tap's visual result usually lands); pointermove is
+    // deliberately excluded so a scrub/drag doesn't freeze the viz the whole time.
+    // Passive + capture so we never delay the event and always see it first.
+    const markInteraction = () => {
+      this.lastInteraction = performance.now();
+    };
+    for (const evt of ['pointerdown', 'pointerup', 'keydown'] as const) {
+      window.addEventListener(evt, markInteraction, { passive: true, capture: true });
+    }
     this.prewarmHeavyState();
   }
 
@@ -536,16 +576,20 @@ export class Visualizer {
     this.manualCycleStarted = false;
     this.emitMode();
   }
-  cycleMode() {
-    if (!this.manualCycleStarted) {
-      this.mode = MODE_ORDER[0];
-      this.manualCycleStarted = true;
-    } else {
+  cycleMode(keepAuto = false) {
+    if (this.manualCycleStarted || keepAuto) {
       const i = MODE_ORDER.indexOf(this.mode);
       this.mode = MODE_ORDER[(i + 1) % MODE_ORDER.length];
+    } else {
+      this.mode = MODE_ORDER[0];
+      this.manualCycleStarted = true;
     }
-    this.autoCycle = false;
-    this.emitMode();
+    // A click-to-advance on the visualization (keepAuto) skips to the next mode
+    // WITHOUT turning auto-cycle off, so clicking coexists with auto-cycling and
+    // the toggle doesn't flip to manual. Keyboard 'V' / arrows keep the old
+    // behavior (take manual control).
+    if (!keepAuto) this.autoCycle = false;
+    this.emitMode(keepAuto ? 'auto' : 'manual');
   }
   cycleModeReverse() {
     if (!this.manualCycleStarted) {
@@ -586,6 +630,15 @@ export class Visualizer {
     if (this.rafId !== null) return;
     let prev = performance.now();
     const tick = (now: number) => {
+      // Interaction yield (INP presentation-delay fix) — if the user just acted,
+      // skip this heavy draw() so the browser can paint the interaction result
+      // without the canvas competing for the frame. Still schedules the next
+      // rAF so motion resumes the instant the ~100ms window elapses. prev is
+      // left untouched; the resumed frame's larger delta just draws promptly.
+      if (vizShouldYield(now, this.lastInteraction, this.interactionYieldMs)) {
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
       // FPS cap — skip frames until the budget has elapsed. Desktop uses 0
       // (every rAF tick draws). Mobile uses 33ms → ~30fps. Skipped ticks still
       // schedule the next rAF so we resume cleanly when the budget catches up.
@@ -609,6 +662,17 @@ export class Visualizer {
   stop() {
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     this.rafId = null;
+  }
+
+  /** Pause the renderer while a near-opaque full-screen overlay (e.g. the
+   *  fullscreen-lyrics view, whose backdrop is rgba(…,0.96)+blur) fully covers
+   *  the canvas — ZERO visual change (it's invisible), frees the main thread for
+   *  the karaoke tick + saves battery, and stays paused across tab-visibility
+   *  changes until un-occluded. */
+  setOccluded(v: boolean) {
+    this.occluded = v;
+    if (v) this.stop();
+    else if (!document.hidden) this.start();
   }
 
   private bandEnergy(from: number, to: number) {
@@ -739,7 +803,18 @@ export class Visualizer {
     // 6s cooldown = "switch often"; the beat latch = "switch to the beat".
     if (this.autoCycle) {
       if (e.beatPulse > 0.85) this.beatArmed = true;
-      if (this.beatArmed && now - this.lastCycleAt > 6000) {
+      // Onset-driven cut (#29): on the rising edge of a DROP (the engine's
+      // section-onset signal, which also fires dropFlash above), cut the scene
+      // immediately — but no sooner than 3s after the last cut so stacked drops
+      // don't thrash. This lands scene changes on the music's STRUCTURE (drops,
+      // builds, big hits), not just the 6s beat metronome. The 3s floor keeps
+      // holds ≥ the music-video "let shots breathe" minimum; rapid cuts stay the
+      // exception, reserved for genuine onsets.
+      const dropOnset = e.dropImminent && !this.dropWasImminent;
+      this.dropWasImminent = e.dropImminent;
+      const beatCycleDue = this.beatArmed && now - this.lastCycleAt > 6000;
+      const onsetCycleDue = dropOnset && now - this.lastCycleAt > 3000;
+      if (beatCycleDue || onsetCycleDue) {
         const i = MODE_ORDER.indexOf(this.mode);
         this.mode = MODE_ORDER[(i + 1) % MODE_ORDER.length];
         this.lastCycleAt = now;
@@ -748,6 +823,9 @@ export class Visualizer {
       }
     } else {
       this.beatArmed = false;
+      // Keep tracking the drop state while paused/manual so re-enabling
+      // auto-cycle mid-drop doesn't fire a spurious onset cut.
+      this.dropWasImminent = e.dropImminent;
     }
 
     const ctx = this.bgCtx;

@@ -4,14 +4,14 @@
 // title + link sections.
 import { ALBUMS } from './data';
 
-const SITE = 'https://music.megabyte.space';
+const SITE = 'https://bz.rocks';
 
 export function buildLlmsTxt(origin: string = SITE): string {
   const albums = [...ALBUMS]
     .sort((a, b) => (b.releasedAt || '').localeCompare(a.releasedAt || ''))
     .map(a => `- [${a.name}](${origin}/${a.id}): ${a.tagline}`)
     .join('\n');
-  return `# bZ — music.megabyte.space
+  return `# bZ — bz.rocks
 
 > Hard but holy. Christian-gangster hustle gospel by bZ. An AI-native music project: every region of the homepage plays a different song, with a live Web Audio visualizer and word-by-word karaoke. Stream free, embed any track, cast to a TV.
 
@@ -27,6 +27,9 @@ ${albums}
 
 ## Feeds
 - [RSS feed](${origin}/feed.xml): every track, newest album first
+
+## AI tools (MCP)
+- [MCP server](${origin}/mcp): Model Context Protocol endpoint (Streamable HTTP). Connect an AI client to search bZ's catalog, get grounded "more like this" recommendations, and render a playable track-card widget — all answers are grounded in the real catalog.
 
 ## Optional
 - [Privacy](${origin}/privacy): privacy policy

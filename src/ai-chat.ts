@@ -14,6 +14,16 @@ import { getTrackTags } from './tags';
 import { renderWidgets, parseAiWidgets, type AiChatWidget } from './ai-widgets';
 import { buildShortCommandsPalette } from './ai-shortcommands';
 
+// Lyrics live in a lazy chunk (LCP split). The chat is itself lazy-mounted, so
+// load the lyrics map once here (off the eager bundle) into a sync-readable cache
+// for the "now playing" lyric-line context. Empty until loaded — fail-soft.
+let staticLyricsCache: Record<string, string[]> = {};
+void import('./lyrics-static')
+  .then(m => {
+    staticLyricsCache = m.STATIC_LYRICS;
+  })
+  .catch(() => {});
+
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -168,9 +178,127 @@ const ROTATING_PROMPTS = [
 interface MountOpts {
   engine?: AudioEngine | null;
   onCommand?: (cmd: string, args: string[]) => boolean | void;
+  /**
+   * The track currently IN FOCUS via SPA routing — set the moment you land on a
+   * track page, BEFORE playback starts (the audio engine only has a track once
+   * you press play). Lets the context-aware welcome chip personalize for a
+   * shared-link visitor who opens the DJ before pressing play.
+   */
+  getLoadedTrack?: () => Track | null;
 }
 
 let mounted = false;
+
+/**
+ * Grounded actionability backstop for prose recommendations.
+ *
+ * The chat's fast model usually names tracks in plain prose with NO
+ * ```aiwidgets``` block, so a pick like "listen to One Stop Higher" renders as a
+ * dead-end sentence — the user reads a title but can't act on it. This scans a
+ * finished reply for VERBATIM catalog track titles and returns tap-to-play
+ * `track-card` widgets for them. Pure client-side match against the real
+ * catalog → zero AI cost, grounded (only real titles ever match — never a
+ * hallucinated card), fail-soft. Titles match longest-first + boundary-delimited
+ * (a matched title's text is consumed so a shorter title can't match its
+ * fragment); single-word titles must be ≥8 chars so a common word in ordinary
+ * prose can't false-trigger a card.
+ */
+let trackTitleIdx: { id: string; title: string; lc: string }[] | null = null;
+function trackTitleIndex() {
+  if (!trackTitleIdx) {
+    trackTitleIdx = TRACKS.map(t => ({ id: t.id, title: t.title, lc: t.title.toLowerCase() })).sort(
+      (a, b) => b.lc.length - a.lc.length
+    );
+  }
+  return trackTitleIdx;
+}
+
+export function detectTrackMentions(text: string, cap = 4): AiChatWidget[] {
+  if (typeof text !== 'string' || text.length < 3) return [];
+  let hay = text;
+  const out: AiChatWidget[] = [];
+  for (const { id, title, lc } of trackTitleIndex()) {
+    if (out.length >= cap) break;
+    const multiWord = lc.includes(' ');
+    if (lc.length < 5 || (!multiWord && lc.length < 8)) continue;
+    const esc = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (!new RegExp(`(^|[^a-z0-9])${esc}([^a-z0-9]|$)`, 'i').test(hay)) continue;
+    const t = TRACK_BY_ID.get(id);
+    if (!t) continue;
+    const album = ALBUM_BY_ID.get(t.album);
+    out.push({
+      kind: 'track-card',
+      trackId: t.id,
+      title: t.title,
+      album: album?.name ?? t.album,
+      vibe: t.vibe,
+      cover: t.cover,
+      href: album ? `/${album.id}/${t.id}` : `/${t.id}`
+    });
+    // Consume this title's text so a shorter title can't match its fragment.
+    hay = hay.replace(new RegExp(esc, 'gi'), ' ');
+  }
+  return out;
+}
+
+// The album sibling of detectTrackMentions. The model recommends an ALBUM in
+// prose ("start with Panda Desiiignare") just as often as a track — also a
+// dead-end sentence without a card. Returns an album-card + the album's full
+// tracklist (so renderWidgets auto-adds "▶ Play all N as a set" → plays the
+// album IN-CONTEXT, honoring the AI-native rule). Grounded (only real album
+// names match), zero AI cost, fail-soft. Cap 1 — one rich album set per reply.
+let albumTitleIdx: { id: string; name: string; lc: string }[] | null = null;
+function albumTitleIndex() {
+  if (!albumTitleIdx) {
+    albumTitleIdx = ALBUMS.map(a => ({ id: a.id, name: a.name, lc: a.name.toLowerCase() })).sort(
+      (a, b) => b.lc.length - a.lc.length
+    );
+  }
+  return albumTitleIdx;
+}
+
+export function detectAlbumMentions(text: string, cap = 1): AiChatWidget[] {
+  if (typeof text !== 'string' || text.length < 3) return [];
+  let hay = text;
+  const out: AiChatWidget[] = [];
+  let found = 0;
+  for (const { id, name, lc } of albumTitleIndex()) {
+    if (found >= cap) break;
+    // False-positive guard: strip a leading "the " and require the remainder to
+    // be ≥2 words OR ≥9 chars, so common "The Appeal" / "The Pause" phrases in
+    // ordinary prose can't false-trigger an album card. Every other album name
+    // is a distinctive multi-word title.
+    const core = lc.replace(/^the\s+/, '');
+    if (core.split(/\s+/).length < 2 && core.length < 9) continue;
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (!new RegExp(`(^|[^a-z0-9])${esc}([^a-z0-9]|$)`, 'i').test(hay)) continue;
+    const a = ALBUM_BY_ID.get(id);
+    if (!a) continue;
+    const tracks = tracksForAlbum(a.id);
+    out.push({
+      kind: 'album-card',
+      albumId: a.id,
+      name: a.name,
+      tagline: a.tagline,
+      cover: a.cover,
+      trackCount: tracks.length,
+      href: `/${a.id}`
+    });
+    for (const t of tracks)
+      out.push({
+        kind: 'track-card',
+        trackId: t.id,
+        title: t.title,
+        album: a.name,
+        vibe: t.vibe,
+        cover: t.cover ?? a.cover,
+        href: `/${a.id}/${t.id}`
+      });
+    hay = hay.replace(new RegExp(esc, 'gi'), ' '); // consume so it isn't re-matched
+    found++;
+  }
+  return out;
+}
 
 export function mountAIChat(opts: MountOpts = {}) {
   if (mounted) return;
@@ -255,6 +383,7 @@ export function mountAIChat(opts: MountOpts = {}) {
           <p class="aichat__welcome-sub">Tracks, lyrics, gear, prayer — hard but holy.</p>
           <div class="aichat__welcome-rotating" data-aichat="welcomeRotating" aria-live="polite"></div>
           <div class="aichat__chips" data-aichat="chips">
+            <button type="button" class="aichat__chip--now" data-aichat="nowChip" data-prompt="Tell me the real story behind the track I'm playing." hidden>✦ Story behind this track</button>
             <button type="button" data-prompt="What's playing right now?">What's playing?</button>
             <button type="button" data-prompt="Explain the meaning of this song's lyrics.">Explain these lyrics</button>
             <button type="button" data-prompt="Recommend three bZ tracks for late-night driving.">Late-night picks</button>
@@ -328,7 +457,7 @@ export function mountAIChat(opts: MountOpts = {}) {
 
             <div class="aichat__field aichat__field--row">
               <span class="aichat__field-label">Theatre mode</span>
-              <label class="aichat__toggle"><input type="checkbox" data-aichat="theatreMode" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
+              <label class="aichat__toggle"><input type="checkbox" data-aichat="theatreMode" aria-label="Theatre mode" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
             </div>
             <p class="aichat__field-desc">Expands the chat panel to full width and dims everything else. Best for long-form conversations on a desktop monitor.</p>
           </section>
@@ -351,12 +480,11 @@ export function mountAIChat(opts: MountOpts = {}) {
             <label class="aichat__field">
               <span class="aichat__field-label">Model</span>
               <select data-aichat="model">
-                <option value="claude-haiku-4-5-20251001">Haiku 4.5 — fastest</option>
-                <option value="claude-sonnet-4-6">Sonnet 4.6 — balanced</option>
-                <option value="claude-opus-4-7">Opus 4.7 — deepest</option>
+                <option value="@cf/meta/llama-3.1-8b-instruct-fp8">Llama 3.1 8B — fast</option>
+                <option value="@cf/meta/llama-3.3-70b-instruct-fp8-fast">Llama 3.3 70B — deep</option>
               </select>
             </label>
-            <p class="aichat__field-desc">Haiku ships fast snappy answers for most chat. Bump to Sonnet for nuanced takes and Opus for the hardest theological / creative-direction questions.</p>
+            <p class="aichat__field-desc">bZ's DJ runs on Cloudflare Workers AI — Llama, served at the edge, no external API. 8B ships snappy answers for most chat; 70B goes deeper on nuanced theology, lyric, and creative-direction takes.</p>
 
             <label class="aichat__field">
               <span class="aichat__field-label">Temperature <em data-aichat="tempVal">0.70</em></span>
@@ -382,13 +510,13 @@ export function mountAIChat(opts: MountOpts = {}) {
             <span class="aichat__drawer-section-title">Composer</span>
             <div class="aichat__field aichat__field--row">
               <span class="aichat__field-label">Send on Enter</span>
-              <label class="aichat__toggle"><input type="checkbox" data-aichat="sendOnEnter" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
+              <label class="aichat__toggle"><input type="checkbox" data-aichat="sendOnEnter" aria-label="Send on Enter" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
             </div>
             <p class="aichat__field-desc">When on, Enter sends and Shift+Enter inserts a newline. When off, Enter newlines and Cmd+Enter sends.</p>
 
             <div class="aichat__field aichat__field--row">
               <span class="aichat__field-label">Auto-scroll to latest</span>
-              <label class="aichat__toggle"><input type="checkbox" data-aichat="autoScroll" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
+              <label class="aichat__toggle"><input type="checkbox" data-aichat="autoScroll" aria-label="Auto-scroll to latest" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
             </div>
             <p class="aichat__field-desc">Keep the newest reply in view as it streams. Turn off if you're scrolled up reading earlier turns and don't want to be yanked.</p>
           </section>
@@ -404,13 +532,13 @@ export function mountAIChat(opts: MountOpts = {}) {
 
             <div class="aichat__field aichat__field--row">
               <span class="aichat__field-label">Wake word "hey bz"</span>
-              <label class="aichat__toggle"><input type="checkbox" data-aichat="wakeWord" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
+              <label class="aichat__toggle"><input type="checkbox" data-aichat="wakeWord" aria-label="Wake word hey bz" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
             </div>
             <p class="aichat__field-desc">When on, saying "hey bz" with your mic active opens the chat and starts listening. Off by default to save battery on phones.</p>
 
             <div class="aichat__field aichat__field--row">
               <span class="aichat__field-label">Continuous dictation</span>
-              <label class="aichat__toggle"><input type="checkbox" data-aichat="continuousDictation" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
+              <label class="aichat__toggle"><input type="checkbox" data-aichat="continuousDictation" aria-label="Continuous dictation" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
             </div>
             <p class="aichat__field-desc">When the mic stops on a pause vs keeps listening until you tap the mic again. Off = better for short questions; On = better for long-form thinking out loud.</p>
           </section>
@@ -420,13 +548,13 @@ export function mountAIChat(opts: MountOpts = {}) {
 
             <div class="aichat__field aichat__field--row">
               <span class="aichat__field-label">Spectrogram backdrop</span>
-              <label class="aichat__toggle"><input type="checkbox" data-aichat="spectrogramBackdrop" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
+              <label class="aichat__toggle"><input type="checkbox" data-aichat="spectrogramBackdrop" aria-label="Spectrogram backdrop" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
             </div>
             <p class="aichat__field-desc">A live audio-frequency rainbow behind the chat panel. Looks cinematic; turn off on slow phones for battery.</p>
 
             <div class="aichat__field aichat__field--row">
               <span class="aichat__field-label">Hide spectrogram during reply</span>
-              <label class="aichat__toggle"><input type="checkbox" data-aichat="hideSpectroDuringStream" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
+              <label class="aichat__toggle"><input type="checkbox" data-aichat="hideSpectroDuringStream" aria-label="Hide spectrogram during reply" /><span class="aichat__toggle-track"></span><span class="aichat__toggle-thumb"></span></label>
             </div>
             <p class="aichat__field-desc">When the model is streaming, dim the spectrogram so the text is easier to read.</p>
 
@@ -538,6 +666,7 @@ export function mountAIChat(opts: MountOpts = {}) {
   const sendBtn = $<HTMLButtonElement>('send');
   const welcome = $('welcome');
   const welcomeRotating = $('welcomeRotating');
+  const nowChip = $<HTMLButtonElement>('nowChip');
   const sidebar = $('sidebar');
   const settingsPanel = $('settingsPanel');
   const sessionList = $<HTMLUListElement>('sessionList');
@@ -597,7 +726,7 @@ export function mountAIChat(opts: MountOpts = {}) {
 
   function loadState(): Persisted {
     const defaults: Settings = {
-      model: 'claude-haiku-4-5-20251001',
+      model: '@cf/meta/llama-3.1-8b-instruct-fp8',
       temperature: 0.7,
       maxTokens: 1024,
       systemOverride: '',
@@ -632,10 +761,20 @@ export function mountAIChat(opts: MountOpts = {}) {
       if (raw) {
         const p = JSON.parse(raw) as Partial<Persisted>;
         if (p?.sessions?.length && p.activeId) {
+          const settings = { ...defaults, ...(p.settings || {}) } as Settings;
+          // Coerce any stale/invalid stored model (e.g. a legacy "claude-*"
+          // value from before the honest Llama selector) to a real Workers AI
+          // model so the UI never advertises a model we don't actually run.
+          if (
+            settings.model !== '@cf/meta/llama-3.1-8b-instruct-fp8' &&
+            settings.model !== '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
+          ) {
+            settings.model = defaults.model;
+          }
           return {
             sessions: p.sessions,
             activeId: p.activeId,
-            settings: { ...defaults, ...(p.settings || {}) } as Settings,
+            settings,
             history: p.history?.slice(-50) || []
           };
         }
@@ -1147,12 +1286,61 @@ export function mountAIChat(opts: MountOpts = {}) {
     return `\nThe user is currently reading the content page /${slug}. Feel free to reference what's on that page when relevant.`;
   }
 
+  // Recently-played (newest first) — personalization the DJ can lean on whether a
+  // track is playing OR the user is just browsing. Reads the SAME localStorage key
+  // main.ts persists the recents list to (`bz:recents` — a prior typo read the
+  // non-existent `bz:recent`, so this context was silently always empty).
+  function recentContext(): string {
+    try {
+      const raw = localStorage.getItem('bz:recents');
+      if (!raw) return '';
+      const ids = JSON.parse(raw) as string[];
+      const titles = ids
+        .slice(0, 4)
+        .map(id => TRACK_BY_ID.get(id)?.title)
+        .filter(Boolean) as string[];
+      return titles.length ? `\nRecently played (newest first): ${titles.join(' → ')}` : '';
+    } catch {
+      return '';
+    }
+  }
+  // Listener's ACCUMULATED favorites across all sessions (from `bz:listenStats`) —
+  // what they keep coming back to (most plays, ties broken by replays), so the DJ
+  // personalizes to LONG-TERM taste, not just this session's recents. Only when
+  // there's real history (>=2 played tracks) so a new visitor gets no noise.
+  function tasteContext(): string {
+    try {
+      const raw = localStorage.getItem('bz:listenStats');
+      if (!raw) return '';
+      const stats = JSON.parse(raw) as Record<string, { starts?: number; replays?: number }>;
+      const top = Object.entries(stats)
+        .filter(([, v]) => (v?.starts ?? 0) > 0)
+        .sort(
+          (a, b) => (b[1].starts ?? 0) - (a[1].starts ?? 0) || (b[1].replays ?? 0) - (a[1].replays ?? 0)
+        )
+        .slice(0, 3)
+        .map(([id, v]) => {
+          const t = TRACK_BY_ID.get(id);
+          return t ? `${t.title} (${v.starts ?? 0}×)` : null;
+        })
+        .filter(Boolean) as string[];
+      return top.length >= 2
+        ? `\nListener's most-played all-time: ${top.join(', ')}. Personalize recommendations to this taste when it's relevant.`
+        : '';
+    } catch {
+      return '';
+    }
+  }
   function trackContext(): string {
+    const recentLine = recentContext();
+    const tasteLine = tasteContext();
     const eng = opts.engine;
     const st = eng?.state();
     if (!st?.track)
       return (
         'No track is currently playing. The user is browsing the catalog — feel free to recommend.' +
+        recentLine +
+        tasteLine +
         openContentPageContext()
       );
     const cur = st.track;
@@ -1170,35 +1358,17 @@ export function mountAIChat(opts: MountOpts = {}) {
     const albumLine = album
       ? `\nAlbum: "${album.name}" — ${album.tagline}. Track ${album.trackIds.indexOf(cur.id) + 1} of ${album.trackIds.length}.`
       : '';
-    // Last-3 recently-played from localStorage if visible. Lets the model
-    // notice "you've been on a Mercy Drop streak" without re-asking.
-    let recentLine = '';
-    try {
-      const raw = localStorage.getItem('bz:recent');
-      if (raw) {
-        const ids = JSON.parse(raw) as string[];
-        const titles = ids
-          .slice(0, 4)
-          .map(id => TRACK_BY_ID.get(id)?.title)
-          .filter(Boolean) as string[];
-        if (titles.length) recentLine = `\nRecently played (newest first): ${titles.join(' → ')}`;
-      }
-    } catch {
-      /* noop */
-    }
-    return `Now playing: "${cur.title}" by ${cur.artist || 'bZ'}${cur.album ? ` (${cur.album})` : ''} at ${min}:${sec}${bpm}. Status: ${st.playing ? 'playing' : 'paused'}.${albumLine}${recentLine}${lyricLine}${wisdom}${openContentPageContext()}`;
+    return `Now playing: "${cur.title}" by ${cur.artist || 'bZ'}${cur.album ? ` (${cur.album})` : ''} at ${min}:${sec}${bpm}. Status: ${st.playing ? 'playing' : 'paused'}.${albumLine}${recentLine}${tasteLine}${lyricLine}${wisdom}${openContentPageContext()}`;
   }
 
   function currentLyric(): string {
     const st = opts.engine?.state();
-    if (!st?.track?.lyrics?.length) return '';
-    const dur = st.duration || 0;
-    if (!dur) return st.track.lyrics[0] || '';
-    const idx = Math.min(
-      st.track.lyrics.length - 1,
-      Math.floor((st.currentTime / dur) * st.track.lyrics.length)
-    );
-    return st.track.lyrics[idx] || '';
+    const lyr = st?.track ? (staticLyricsCache[st.track.id] ?? []) : [];
+    if (!lyr.length) return '';
+    const dur = st?.duration || 0;
+    if (!dur) return lyr[0] || '';
+    const idx = Math.min(lyr.length - 1, Math.floor(((st?.currentTime ?? 0) / dur) * lyr.length));
+    return lyr[idx] || '';
   }
 
   function expandVariables(text: string): string {
@@ -1241,7 +1411,7 @@ export function mountAIChat(opts: MountOpts = {}) {
             }
           ],
           system: 'You are a precise summarizer. No filler. Bullet points only.',
-          model: 'claude-haiku-4-5-20251001',
+          model: '@cf/meta/llama-3.1-8b-instruct-fp8',
           temperature: 0.2,
           max_tokens: 320,
           stream: false
@@ -1367,7 +1537,7 @@ export function mountAIChat(opts: MountOpts = {}) {
         const code = (errBody as { error?: string }).error || res.statusText;
         aiMsg.content =
           code === 'ai_not_configured'
-            ? '**AI is offline.** The worker needs an `ANTHROPIC_API_KEY` secret before this chat can answer. Tap a quick reply or try again later.'
+            ? "**The DJ stepped out for a sec.** The Llama model (Cloudflare Workers AI) is momentarily unavailable — the catalog, search, and each track's liner notes still work. Try again in a moment."
             : `**Couldn't reach the model.** \`${code}\` — try again in a moment.`;
         renderMessages();
         return;
@@ -1427,6 +1597,21 @@ export function mountAIChat(opts: MountOpts = {}) {
           aiMsg.widgets = parsed.widgets;
           renderMessages();
         }
+      }
+      // Grounded actionability backstop: when the model recommended an album or
+      // tracks in PROSE (no aiwidgets block — the common fast-model case),
+      // auto-attach cards so the pick is one tap from the persistent player.
+      // Zero AI cost, grounded, fail-soft. Album-first (its tracklist already
+      // covers any track also named) → else per-track cards.
+      if (!aiMsg.widgets?.length && aiMsg.content) {
+        try {
+          const auto = detectAlbumMentions(aiMsg.content);
+          const widgets = auto.length ? auto : detectTrackMentions(aiMsg.content);
+          if (widgets.length) {
+            aiMsg.widgets = widgets;
+            renderMessages();
+          }
+        } catch {}
       }
       sess.updatedAt = Date.now();
       saveState();
@@ -2102,6 +2287,17 @@ export function mountAIChat(opts: MountOpts = {}) {
       return;
     }
     const tracks = tracksForAlbum(a.id);
+    // Album card + the full tracklist as playable cards, so the whole album is
+    // one tap away ("▶ Play all N as a set" appears automatically for ≥2 tracks).
+    const trackCards: AiChatWidget[] = tracks.map(t => ({
+      kind: 'track-card',
+      trackId: t.id,
+      title: t.title,
+      album: a.name,
+      vibe: t.vibe,
+      cover: t.cover ?? a.cover,
+      href: `/${a.id}/${t.id}`
+    }));
     pushAssistantWithWidgets(`**${a.name}** — ${a.tagline}`, [
       {
         kind: 'album-card',
@@ -2111,7 +2307,8 @@ export function mountAIChat(opts: MountOpts = {}) {
         cover: a.cover,
         trackCount: tracks.length,
         href: `/${a.id}`
-      }
+      },
+      ...trackCards
     ]);
   }
 
@@ -2507,8 +2704,27 @@ export function mountAIChat(opts: MountOpts = {}) {
   // ── Now-playing chip + audio-reactive glow ───────────────────────────────
   let lastCoverSrc = '';
   let lastFabTitle = '';
+  let lastNowChipId = '';
+  // Context-aware welcome chip — names the track IN FOCUS so the DJ's empty state
+  // is about what you're about to hear. Grounded: the DJ answers from the catalog
+  // in its system prompt. Guarded on track id (refreshNow runs every rAF frame).
+  function updateNowChip(track: Track | null) {
+    const id = track?.id ?? '';
+    if (id === lastNowChipId) return;
+    lastNowChipId = id;
+    if (!track) {
+      nowChip.hidden = true;
+      return;
+    }
+    nowChip.textContent = `✦ Story behind "${track.title}"`;
+    nowChip.dataset.prompt = `Tell me the real story behind the track "${track.title}".`;
+    nowChip.hidden = false;
+  }
   function refreshNow() {
     const st = opts.engine?.state();
+    // The chip follows the FOCUS track: the playing track if any, else the track
+    // the SPA has loaded (a shared-link visitor who hasn't pressed play yet).
+    updateNowChip(st?.track ?? opts.getLoadedTrack?.() ?? null);
     if (!st?.track) {
       now.hidden = true;
       if (lastFabTitle) {
@@ -2875,6 +3091,40 @@ export function mountAIChat(opts: MountOpts = {}) {
 
     messages.addEventListener('click', e => {
       const t = e.target as HTMLElement;
+      // Track / audio card → PLAY it in the persistent player instead of
+      // navigating away, so the DJ's pick starts playing while the user stays in
+      // the conversation (chat-as-UI: the DJ recommends, you tap, it plays).
+      // Modifier/middle-click still follows the <a href> to open the track page.
+      const trackWidget = t.closest<HTMLElement>(
+        '.aichat__widget--track, .aichat__widget--audio'
+      );
+      const me = e as MouseEvent;
+      if (
+        trackWidget?.dataset.trackId &&
+        opts.onCommand &&
+        me.button === 0 &&
+        !me.metaKey &&
+        !me.ctrlKey &&
+        !me.shiftKey &&
+        !me.altKey
+      ) {
+        e.preventDefault();
+        const played = opts.onCommand('play-track', [trackWidget.dataset.trackId]) === true;
+        const title = trackWidget.querySelector('.aichat__w-title')?.textContent?.trim();
+        setStatus(played ? (title ? `▶ Playing “${title}”` : '▶ Playing') : 'Could not play that track');
+        return;
+      }
+      // "Play as a set" on a generated playlist → load all tracks as an ordered
+      // queue in the persistent player (user stays in the chat).
+      const setBtn = t.closest<HTMLButtonElement>('[data-aichat-playset]');
+      if (setBtn && opts.onCommand) {
+        const ids = (setBtn.dataset.aichatPlayset || '').split(',').filter(Boolean);
+        if (ids.length) {
+          const ok = opts.onCommand('play-set', ids) === true;
+          setStatus(ok ? `▶ Playing ${ids.length} tracks as a set` : 'Could not play that set');
+        }
+        return;
+      }
       // Suggested follow-up chip — fills the composer with the chip's
       // prompt and immediately submits, so the user goes from "I have a
       // question idea" to "I have an answer" in one tap.

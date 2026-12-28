@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ALBUMS, TRACKS } from './data';
+import { CONTENT_PAGES } from './content-pages';
 import { SEO_INDEX, albumSeo, buildSeoIndex, trackOgImage, trackSeo, type RouteSeo } from './track-meta';
 
-const SITE_ORIGIN = 'https://music.megabyte.space';
+const SITE_ORIGIN = 'https://bz.rocks';
 
 describe('trackOgImage', () => {
   it('returns the canonical per-track OG path', () => {
@@ -71,7 +72,7 @@ describe('SEO contract (every route)', () => {
   });
 
   it.each(routes)('$kind $seo.path canonical is absolute https', ({ seo }) => {
-    expect(seo.canonical).toMatch(/^https:\/\/music\.megabyte\.space\//);
+    expect(seo.canonical).toMatch(/^https:\/\/bz\.rocks\//);
   });
 
   it.each(routes)('$kind $seo.path og/twitter share fields are non-empty', ({ seo }) => {
@@ -128,10 +129,11 @@ describe('SEO_INDEX uniqueness', () => {
   const entries = Object.values(SEO_INDEX);
 
   it('has one entry per album + per track (+ content pages)', () => {
-    // SEO_INDEX = albums + tracks + the 6 static content pages
-    // (about/credits/press/merch/privacy/terms) added in buildSeoIndex.
-    const CONTENT_PAGE_COUNT = 6;
-    expect(entries.length).toBe(ALBUMS.length + TRACKS.length + CONTENT_PAGE_COUNT);
+    // SEO_INDEX = albums + tracks + every static content page rendered by
+    // content-pages.ts (world/word/links/downloads/about/credits/press/merch/
+    // privacy/terms). Derive the count from the real source so adding a page
+    // can never silently break this gate again.
+    expect(entries.length).toBe(ALBUMS.length + TRACKS.length + CONTENT_PAGES.length);
   });
 
   it('keys every entry by a leading-slash path matching seo.path', () => {
@@ -167,6 +169,40 @@ describe('SEO_INDEX uniqueness', () => {
     for (const path of Object.keys(fresh)) {
       expect(fresh[path].title).toBe(SEO_INDEX[path].title);
       expect(fresh[path].description).toBe(SEO_INDEX[path].description);
+    }
+  });
+});
+
+describe('meta description quality (SEO regression guard)', () => {
+  // Every description must sit in the HARD 120–156 range and must NOT repeat the
+  // album tagline. A padder bug once produced "…The flagship gospel of bZ. "-
+  // Brother, no, no, no." The flagship gospel of bZ…" at 166 chars (fixed
+  // 2026-10-24 — the padder appended "tagline. description" onto a candidate that
+  // already led with the tagline).
+  it('every track description is 120–156 chars with no duplicated tagline', () => {
+    for (const track of TRACKS) {
+      const album = ALBUMS.find(a => a.id === track.album)!;
+      const d = trackSeo(track).description;
+      expect(d.length, `${track.id}: "${d}" (${d.length})`).toBeGreaterThanOrEqual(120);
+      expect(d.length, `${track.id}: "${d}" (${d.length})`).toBeLessThanOrEqual(156);
+      if (album.tagline) {
+        expect(d.split(album.tagline).length - 1, `${track.id} repeats tagline: "${d}"`).toBeLessThanOrEqual(
+          1
+        );
+      }
+    }
+  });
+
+  it('every album description is 120–156 chars with no duplicated tagline', () => {
+    for (const album of ALBUMS) {
+      const d = albumSeo(album).description;
+      expect(d.length, `${album.id}: "${d}" (${d.length})`).toBeGreaterThanOrEqual(120);
+      expect(d.length, `${album.id}: "${d}" (${d.length})`).toBeLessThanOrEqual(156);
+      if (album.tagline) {
+        expect(d.split(album.tagline).length - 1, `${album.id} repeats tagline: "${d}"`).toBeLessThanOrEqual(
+          1
+        );
+      }
     }
   });
 });
